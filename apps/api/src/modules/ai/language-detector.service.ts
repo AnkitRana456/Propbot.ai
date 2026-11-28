@@ -15,6 +15,13 @@ export class LanguageDetectorService {
     'mil', 'raha', 'rahi', 'discount', 'milenga', 'milenge', 'flat', 'villa'
   ]);
 
+  /** Frequent function words: two hits (or one in a very short message) decide the language. */
+  private readonly LATIN_LANGS: Array<{ code: string; name: string; words: Set<string>; marks?: RegExp }> = [
+    { code: 'es', name: 'Spanish', marks: /[ñ¿¡]/i, words: new Set(['el', 'la', 'los', 'las', 'de', 'que', 'y', 'en', 'un', 'una', 'es', 'por', 'para', 'con', 'cuánto', 'cuanto', 'cuesta', 'precio', 'quiero', 'hola', 'gracias', 'dónde', 'donde', 'tiene', 'hay', 'apartamento', 'piso', 'casa', 'está', 'esta', 'cuál', 'cual', 'puedo', 'me', 'mi', 'del', 'al', 'habitaciones', 'buenos', 'días']) },
+    { code: 'fr', name: 'French', marks: /[çœ]|\b(est-ce|qu'|c'est|j'ai|l'|d')/i, words: new Set(['le', 'la', 'les', 'des', 'du', 'et', 'est', 'une', 'un', 'pour', 'avec', 'dans', 'quel', 'quelle', 'combien', 'prix', 'bonjour', 'merci', 'je', 'vous', 'nous', 'appartement', 'maison', 'où', 'sont', 'pas', 'voudrais', 'chambres', 'coûte', 'cout', 'visite']) },
+    { code: 'de', name: 'German', marks: /[ßäöü]/i, words: new Set(['der', 'die', 'das', 'und', 'ist', 'ein', 'eine', 'nicht', 'ich', 'sie', 'wir', 'mit', 'für', 'auf', 'wie', 'viel', 'kostet', 'preis', 'hallo', 'danke', 'wohnung', 'haus', 'wo', 'gibt', 'es', 'zimmer', 'möchte', 'gern', 'gerne', 'besichtigung', 'guten', 'tag']) },
+  ];
+
   private readonly MARATHI_MARKERS = [
     'आहे', 'नाही', 'काय', 'किती', 'कधी', 'पाहिजे', 'सांगा', 'फ्लॅट', 'घर', 'करा', 'होय'
   ];
@@ -36,6 +43,20 @@ export class LanguageDetectorService {
     const gujaratiMatch = (trimmed.match(/[\u0A80-\u0AFF]/g) || []).length;
 
     const totalChars = trimmed.replace(/\s+/g, '').length;
+    const kana = (trimmed.match(/[\u3040-\u30FF]/g) || []).length;
+    const han = (trimmed.match(/[\u4E00-\u9FFF\u3400-\u4DBF]/g) || []).length;
+    const gurmukhi = (trimmed.match(/[\u0A00-\u0A7F]/g) || []).length;
+
+    // Japanese uses kanji too, so any kana decides it; Han characters alone mean Chinese
+    if (kana > 0 && kana + han > totalChars * 0.25) {
+      return { code: 'ja', name: 'Japanese', confidence: Math.min(1, (kana + han) / totalChars + 0.3) };
+    }
+    if (han > totalChars * 0.25) {
+      return { code: 'zh', name: 'Chinese', confidence: Math.min(1, han / totalChars + 0.3) };
+    }
+    if (gurmukhi > totalChars * 0.25) {
+      return { code: 'pa', name: 'Punjabi', confidence: Math.min(1, gurmukhi / totalChars + 0.3) };
+    }
 
     if (arabicMatch > totalChars * 0.25) {
       return { code: 'ar', name: 'Arabic', confidence: Math.min(1, arabicMatch / totalChars + 0.3), isRtl: true };
@@ -81,6 +102,17 @@ export class LanguageDetectorService {
       }
     }
 
+    // 3. Other Latin-script languages
+    const rawWords = trimmed.toLowerCase().normalize('NFC').match(/[\p{L}']+/gu) ?? [];
+    let best: { code: string; name: string; score: number } | null = null;
+    for (const lang of this.LATIN_LANGS) {
+      const score = rawWords.filter(w => lang.words.has(w)).length + (lang.marks?.test(trimmed) ? 1.5 : 0);
+      if (!best || score > best.score) best = { code: lang.code, name: lang.name, score };
+    }
+    if (best && (best.score >= 2 || (rawWords.length <= 3 && best.score >= 1))) {
+      return { code: best.code, name: best.name, confidence: Math.min(1, 0.55 + best.score * 0.1) };
+    }
+
     // Default to English
     return { code: 'en', name: 'English', confidence: 0.9 };
   }
@@ -97,6 +129,12 @@ export class LanguageDetectorService {
       bn: 'Bengali',
       gu: 'Gujarati',
       ar: 'Arabic',
+      pa: 'Punjabi',
+      es: 'Spanish',
+      fr: 'French',
+      de: 'German',
+      zh: 'Chinese',
+      ja: 'Japanese',
     };
     return names[code] || 'English';
   }

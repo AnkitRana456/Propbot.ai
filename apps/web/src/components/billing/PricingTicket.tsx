@@ -58,7 +58,7 @@ const CSS = `/* kit-shield: undo Tailwind preflight inside the component (Kit) *
 .pt-pills{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--surface-2,#f3f4f1);border:1px solid var(--border,#E6E7E2)}
 .pt-pill{height:30px;padding:0 14px;border-radius:999px;font-size:13px;color:var(--text-muted,#667085);transition:background .2s,color .2s}
 .pt-pill:hover{color:var(--text,#14181F)}
-.pt-pill.on{background:var(--accent,#0F766E);color:#fff}
+.pt-pill.on{background:var(--accent,#0F766E);color:var(--on-accent,#fff)}
 .pt-stage{position:relative;width:var(--tw);height:var(--th)}
 .pt-tk{position:absolute;left:0;top:0;width:100%;height:100%;transition:transform .55s cubic-bezier(.2,.8,.2,1)}
 .pt-main{position:absolute;left:0;top:0;width:var(--mw);height:100%;padding:calc(var(--s) * .05) calc(var(--s) * .06);background:var(--card);border-radius:calc(var(--s) * .035) 0 0 calc(var(--s) * .035);display:flex;flex-direction:column;justify-content:space-between;transform-origin:0 50%}

@@ -26,7 +26,6 @@ const ControlsPage = React.lazy(() => import('./pages/ControlsPage.js').then((m)
 const ChangelogPage = React.lazy(() => import('./pages/ChangelogPage.js').then((m) => ({ default: m.ChangelogPage })));
 const BillingPage = React.lazy(() => import('./pages/BillingPage.js').then((m) => ({ default: m.BillingPage })));
 const SimulatedPayPage = React.lazy(() => import('./pages/SimulatedPayPage.js').then((m) => ({ default: m.SimulatedPayPage })));
-const StyleguidePage = React.lazy(() => import('./pages/StyleguidePage.js').then((m) => ({ default: m.StyleguidePage })));
 const FormsPage = React.lazy(() => import('./pages/FormsPage.js').then((m) => ({ default: m.FormsPage })));
 const LeadsPage = React.lazy(() => import('./pages/LeadsPage.js').then((m) => ({ default: m.LeadsPage })));
 const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage.js').then((m) => ({ default: m.NotFoundPage })));
@@ -52,7 +51,6 @@ const CampaignsPage = React.lazy(() => import('./pages/CampaignsPage.js').then((
 const StatusPage = React.lazy(() => import('./pages/StatusPage.js').then((m) => ({ default: m.StatusPage })));
 import { PlatformPage } from './pages/PlatformPage.js';
 const DesignSystemPage = React.lazy(() => import('./pages/DesignSystemPage.js').then((m) => ({ default: m.DesignSystemPage })));
-const AnalyticsDashboard = React.lazy(() => import('./components/AnalyticsDashboard.js'));
 
 const PageFallback: React.FC = () => (
   <div
@@ -72,12 +70,9 @@ export const App: React.FC = () => {
       {/* 1. Public Showcase / Platform Landing Page is the Starting Screen */}
       <Route path="/" element={<PlatformPage />} />
       <Route path="/platform" element={<PlatformPage />} />
-      <Route path="/analytics-dashboard" element={<AnalyticsDashboard />} />
-      <Route path="/cue-analytics" element={<AnalyticsDashboard />} />
-      <Route path="/design" element={<DesignSystemPage />} />
-      <Route path="/styleguide" element={<StyleguidePage />} />
       <Route path="/login" element={<AuthPage />} />
       <Route path="/register" element={<AuthPage />} />
+      <Route path="/reset-password" element={<AuthPage />} />
       <Route path="/status" element={<StatusPage />} />
       <Route path="/changelog" element={<ChangelogPage />} />
       <Route path="/room/:token" element={<ShortlistRoomPage />} />

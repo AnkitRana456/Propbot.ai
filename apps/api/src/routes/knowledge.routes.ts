@@ -4,11 +4,31 @@ import { authenticate } from '../middlewares/authenticate.js';
 import { tenantGuard } from '../middlewares/tenant-guard.js';
 import { requirePermission } from '../middlewares/rbac.js';
 import { uploadRateLimiter } from '../middlewares/rate-limiter.js';
+import { and, eq } from 'drizzle-orm';
+import { db } from '../db/index.js';
+import { chatbots } from '../db/schema/index.js';
 
 export const knowledgeRouter: Router = Router({ mergeParams: true });
 
 // All routes require authentication & company tenant isolation
 knowledgeRouter.use(authenticate, tenantGuard);
+
+// The chatbot in the URL must belong to the caller's company (otherwise another tenant's id could be written to)
+knowledgeRouter.use(async (req, res, next) => {
+  try {
+    const chatbotId = req.params.id ?? '';
+    const [bot] = /^[0-9a-f-]{36}$/i.test(chatbotId)
+      ? await db.select({ id: chatbots.id }).from(chatbots).where(and(eq(chatbots.id, chatbotId), eq(chatbots.companyId, req.tenant!.companyId)))
+      : [];
+    if (!bot) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Chatbot not found' } });
+      return;
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
 
 // 1. Source CRUD endpoints
 knowledgeRouter.get(['/', '/sources'], (req, res, next) => {

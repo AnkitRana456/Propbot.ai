@@ -2,16 +2,13 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BellRing, Calendar, CalendarCheck, Check, Compass, Flame, Hand, Inbox, KanbanSquare, LayoutDashboard, MessageCircle, MousePointerClick, Plus, Sparkles, Users, type LucideIcon } from 'lucide-react';
 import { SUBSCRIPTION_PLANS } from '@propbot/shared';
-import { BrowserFrame, FloatingCard, PhoneFrame, Reveal, ThemedImage, Tilt } from './Frames.js';
+import { BrowserFrame, FloatingCard, PhoneFrame, ThemedImage, Tilt } from './Frames.js';
 import { DemoForm } from './DemoForm.js';
 import { PipelineTower } from './PipelineTower.js';
 import { FlipSign, Skyline3D } from './Skyline3D.js';
-import { ModelScene } from './ModelScene.js';
-import { ApartmentModel, PlotModel, VillaModel } from './PropertyModels.js';
-import type { EmojiSet } from './EmojiBurst.js';
-import { AUDIENCES, FEATURES, PRODUCTS, USE_CASES, productHref, useCaseHref } from './content.js';
+import { FEATURES, PRODUCTS, USE_CASES, productHref, useCaseHref } from './content.js';
 import { followLink } from './MegaNav.js';
-import { Fig, Magnetic, Odometer, SectionHead, Wipe } from './Kit.js';
+import { Magnetic, Odometer, SectionHead, Wipe } from './Kit.js';
 import { btnPrimary, btnSecondary, container, sectionPad } from './styles.js';
 
 // ───────────────────────────────────────────────────────────── hero
@@ -25,7 +22,6 @@ export const Hero: React.FC = () => {
       <div aria-hidden className="grid-fade pointer-events-none absolute inset-0" />
       <div className={`${container} relative grid items-center gap-6 py-6 sm:gap-8 sm:py-14 lg:grid-cols-[0.92fr_1.08fr] lg:gap-10 lg:py-12`}>
         <div data-hero-copy>
-          <Fig n="01" label="AI chatbot and CRM for real estate" />
           <h1 id="hero-title" onAnimationEnd={e => (e.target as Element).classList.contains('text-gradient') && setPlayed(true)} className={`words ${played ? 'in' : 'auto'} text-4xl font-extrabold leading-[1.06] tracking-tight text-text sm:text-5xl lg:text-[3.4rem]`}>
             {['Turn every property', 'enquiry into a'].map((line, i) => (
               <span key={line} className="w !block">
@@ -59,7 +55,7 @@ export const Hero: React.FC = () => {
           </ul>
           <p className="mt-6 hidden max-w-md items-start gap-2 text-sm text-text-muted lg:flex">
             <MousePointerClick aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-            The tower is your pipeline: every window is a buyer. Click one to book it, or drag to turn the tower.
+            The tower is your pipeline: every window is a buyer. Hover or scroll to rotate the building, click one to book it.
           </p>
         </div>
 
@@ -170,7 +166,7 @@ export const ProductTour: React.FC = () => {
     <section id="tour" className={`${sectionPad} relative overflow-clip`} aria-labelledby="tour-title">
       <div aria-hidden className="aurora pointer-events-none absolute inset-0 opacity-70" />
       <div className={`${container} relative`}>
-        <SectionHead id="tour-title" n="03" label="The sales desk" title="Your whole sales desk in one dashboard" lead="Take a look around. All of this is in the product on day one." center />
+        <SectionHead id="tour-title" title="Your whole sales desk in one dashboard" lead="Take a look around. All of this is in the product on day one." center />
         <div role="tablist" aria-label="Dashboard views" className="mx-auto mt-8 flex w-fit max-w-full flex-wrap justify-center gap-1 rounded-full border border-border bg-surface p-1">
           {TOUR.map((x, i) => {
             const Icon = x.icon;
@@ -274,7 +270,7 @@ export const ProofBand: React.FC = () => (
 export const UseCases: React.FC = () => (
   <section id="use-cases" className={`${sectionPad} bg-surface`} aria-labelledby="use-title">
     <div className={`${container} grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16`}>
-      <SectionHead id="use-title" n="07" label="Floor by floor" title="One assistant for the whole enquiry journey" lead="From the first message to the site visit, nothing waits for someone to be free." className="lg:sticky lg:top-28 lg:self-start" />
+      <SectionHead id="use-title" title="One assistant for the whole enquiry journey" lead="From the first message to the site visit, nothing waits for someone to be free." className="lg:sticky lg:top-28 lg:self-start" />
       <ol className="ticks pl-0 md:pl-6">
         {USE_CASES.map(({ id, icon: Icon, title, body }, i) => (
           <li key={id} id={useCaseHref(id).slice(1)} data-burst="spark" className="hl-target group grid cursor-pointer grid-cols-[3.5rem_1fr_auto] items-start gap-4 border-t border-border py-6 transition-colors last:border-b hover:bg-bg">
@@ -297,7 +293,7 @@ export const UseCases: React.FC = () => (
 export const FeatureGrid: React.FC = () => (
   <section id="features" className={sectionPad} aria-labelledby="feat-title">
     <div className={container}>
-      <SectionHead id="feat-title" n="08" label="Specification" title="The details that make the difference" lead="Twelve features your team will use every day. Open one from the Features menu to jump straight to it." />
+      <SectionHead id="feat-title" title="The details that make the difference" lead="Twelve features your team will use every day. Open one from the Features menu to jump straight to it." />
       <ul className="s-crop mt-10 grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3">
         {FEATURES.map(({ id, icon: Icon, title, body, product }, i) => {
           const owner = PRODUCTS.find(p => p.id === product);
@@ -323,60 +319,7 @@ export const FeatureGrid: React.FC = () => (
   </section>
 );
 
-/** A building directory: who is on which floor. */
-export const BuiltFor: React.FC = () => (
-  <section id="built-for" className={`${sectionPad} bg-surface`} aria-labelledby="built-title">
-    <div className={container}>
-      <SectionHead id="built-title" n="09" label="Directory" title="Built for the way Indian real estate sells" />
-      <ul className="mt-10 grid sm:grid-cols-2 sm:gap-x-12">
-        {AUDIENCES.map((a, i) => (
-          <li key={a.id} className="flex items-baseline gap-5 border-t border-border py-6">
-            <span className="mk-mono w-8 shrink-0 text-accent">0{i + 1}</span>
-            <span>
-              <h3 className="text-lg font-semibold text-text">{a.title}</h3>
-              <p className="mt-1 text-sm text-text-muted">{a.body}</p>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  </section>
-);
-
 // ───────────────────────────────────────────────────────────── how it works, pricing, FAQ
-
-const STEPS: Array<{ title: string; body: string; Model: React.FC<{ sold: boolean }>; emojis: EmojiSet; name: string; autoSold?: boolean; anchor: number }> = [
-  { title: 'Add your projects', body: 'Upload brochures, price lists and FAQs. PropBot learns them.', Model: PlotModel, emojis: 'land', name: 'A plot of land', anchor: 0.78 },
-  { title: 'Match your brand', body: 'Pick colours, a greeting and the questions to ask. Preview it live.', Model: ApartmentModel, emojis: 'tower', name: 'An apartment block', anchor: 0.82 },
-  { title: 'Paste one snippet', body: 'Add the widget to your site and connect WhatsApp. Leads start flowing.', Model: VillaModel, emojis: 'home', name: 'A villa', autoSold: true, anchor: 0.82 },
-];
-
-export const HowItWorks: React.FC = () => (
-  <section id="how" className={sectionPad} aria-labelledby="how-title">
-    <div className={container}>
-      <SectionHead id="how-title" n="10" label="Setup" title="Live in an afternoon" lead="From an empty plot to a sold home. Tap a scene to see it celebrate." />
-      <p aria-hidden className="dim mt-10 hidden md:flex">
-        One afternoon
-      </p>
-      <ol className="mt-6 grid gap-6 md:grid-cols-3 md:items-end">
-        {STEPS.map((step, i) => (
-          <li key={step.title} className={i === 1 ? 'md:-translate-y-6' : ''}>
-            <Reveal delay={i * 80} className="h-full">
-              <div className="s-product h-full overflow-clip">
-                <ModelScene Model={step.Model} emojis={step.emojis} name={step.name} width={520} height={330} anchor={step.anchor} autoSold={step.autoSold} hint={false} className="bg-gradient-to-b from-accent-soft/40 to-transparent" />
-                <div className="p-6 pt-4">
-                  <span className="mk-mono text-accent">Step 0{i + 1}</span>
-                  <h3 className="mt-2 text-lg font-semibold text-text">{step.title}</h3>
-                  <p className="mt-1.5 text-sm text-text-muted">{step.body}</p>
-                </div>
-              </div>
-            </Reveal>
-          </li>
-        ))}
-      </ol>
-    </div>
-  </section>
-);
 
 const PipelineBoard = React.lazy(() => import('./PipelineBoard.js'));
 
@@ -398,7 +341,7 @@ export const Pricing: React.FC = () => {
     <section id="pricing" className={`${sectionPad} bg-surface`} aria-labelledby="price-title">
       <div className={container}>
         <div className="flex flex-wrap items-end justify-between gap-6">
-          <SectionHead id="price-title" n="12" label="Price list" title="Simple pricing in rupees" lead="Start with a free trial. Prices per month, GST extra where it applies." />
+          <SectionHead id="price-title" title="Simple pricing in rupees" lead="Start with a free trial. Prices per month, GST extra where it applies." />
           <div role="group" aria-label="Billing period" className="inline-flex gap-1 rounded-full border border-border bg-bg p-1">
             {[false, true].map(a => (
               <button key={String(a)} type="button" aria-pressed={annual === a} onClick={() => setAnnual(a)} className={`min-h-10 rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${annual === a ? 'bg-accent text-on-accent' : 'text-text-muted hover:text-text'}`}>
@@ -455,7 +398,7 @@ export const Faq: React.FC = () => {
     <section id="faq" className={sectionPad} aria-labelledby="faq-title">
       <div className={`${container} grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16`}>
         <div className="lg:sticky lg:top-28 lg:self-start">
-          <SectionHead id="faq-title" n="13" label="Questions" title="Questions, answered" />
+          <SectionHead id="faq-title" title="Questions, answered" />
           <p className="mt-4 text-sm text-text-muted">Something else on your mind? Ask it on a demo call, with your own project on screen.</p>
           <a href="#demo" className="mt-5 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-accent hover:underline">
             Book a demo <ArrowRight aria-hidden className="h-3.5 w-3.5" />
@@ -509,7 +452,7 @@ export const ClosingDemo: React.FC = () => (
     <Skyline3D />
     <div className={`${container} relative grid items-start gap-10 pb-56 lg:grid-cols-2`}>
       <div>
-        <SectionHead id="demo-title" n="14" label="Your turn" title="See PropBot answer your buyers" />
+        <SectionHead id="demo-title" title="See PropBot answer your buyers" />
         <p className="mt-4 max-w-2xl text-base text-text sm:text-lg">Book a 20 minute demo. We will set it up with one of your own projects so you can see real answers.</p>
         <ul className="mt-6 space-y-2.5 text-sm text-text">
           {['A live walkthrough, no slides', 'Your project loaded before the call', 'Clear pricing, no pressure'].map(t => (
@@ -571,7 +514,7 @@ export const MarketingFooter: React.FC = () => (
           {[
             ['Pricing', '#pricing'],
             ['FAQ', '#faq'],
-            ['How it works', '#how'],
+            ['See it in action', '#journey'],
           ].map(([label, href]) => (
             <li key={href}>
               <a href={href} className="flex min-h-9 items-center text-text-muted hover:text-text">

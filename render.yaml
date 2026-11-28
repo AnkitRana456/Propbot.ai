@@ -1,3 +1,15 @@
+envVarGroups:
+  # Secrets shared by API + worker. generateValue keeps the same value across deploys: never rotate
+  # ENCRYPTION_KEY or stored channel tokens (WhatsApp/Messenger) become unreadable.
+  - name: propbot-shared
+    envVars:
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        generateValue: true
+
 services:
   # 1. Main API Web Service (Always-on paid instance; free tier sleeps and breaks webhooks)
   - type: web
@@ -6,10 +18,14 @@ services:
     plan: starter
     region: singapore
     rootDir: .
-    buildCommand: pnpm install --frozen-lockfile=false && pnpm build
-    startCommand: node apps/api/dist/server.js
+    buildCommand: pnpm install --frozen-lockfile && pnpm build
+    # cd: the API resolves packages/widget/dist relative to apps/api
+    # migrations run before each new version goes live; a failure stops the deploy
+    preDeployCommand: cd apps/api && node dist/migrate.js
+    startCommand: cd apps/api && node dist/server.js
     healthCheckPath: /healthz/ready
     envVars:
+      - fromGroup: propbot-shared
       - key: NODE_ENV
         value: production
       - key: PORT
@@ -20,13 +36,28 @@ services:
           property: connectionString
       - key: REDIS_URL
         fromService:
-          type: redis
+          type: keyvalue
           name: propbot-redis
           property: connectionString
-      - key: JWT_SECRET
-        generateValue: true
-      - key: REFRESH_TOKEN_SECRET
-        generateValue: true
+      # Set these in the Render dashboard (sync: false = value never lives in git)
+      - key: API_URL # https://<this service's public URL>
+        sync: false
+      - key: WEB_URL # https://<propbot-web URL>
+        sync: false
+      - key: CORS_ORIGIN # same as WEB_URL, comma-separated, no "*"
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: META_APP_SECRET
+        sync: false
+      - key: META_WHATSAPP_WEBHOOK_VERIFY_TOKEN
+        sync: false
+      - key: ELEVENLABS_COMPANY_ID
+        sync: false
+      - key: ELEVENLABS_CHATBOT_ID
+        sync: false
+      - key: ELEVENLABS_LLM_SECRET # must match the header set in the ElevenLabs agent
+        sync: false
 
   # 2. Background Worker (Outbox processor, scheduled sweeps, analytics rollups)
   - type: worker
@@ -35,9 +66,10 @@ services:
     plan: starter
     region: singapore
     rootDir: .
-    buildCommand: pnpm install --frozen-lockfile=false && pnpm build
-    startCommand: node apps/api/dist/worker.js
+    buildCommand: pnpm install --frozen-lockfile && pnpm build
+    startCommand: cd apps/api && node dist/worker.js
     envVars:
+      - fromGroup: propbot-shared
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
@@ -46,22 +78,45 @@ services:
           property: connectionString
       - key: REDIS_URL
         fromService:
-          type: redis
+          type: keyvalue
           name: propbot-redis
           property: connectionString
+      - key: API_URL
+        sync: false
+      - key: WEB_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+
+  # 3. Web app (React/Vite static site)
+  - type: web
+    name: propbot-web
+    runtime: static
+    rootDir: .
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @propbot/web build
+    staticPublishPath: apps/web/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL # https://<propbot-api URL>, baked in at build time
+        sync: false
+
+  # 4. Redis-compatible Key Value store
+  - type: keyvalue
+    name: propbot-redis
+    plan: starter
+    region: singapore
+    ipAllowList: []
 
 databases:
-  # 3. PostgreSQL Database with pgvector extension support
+  # 5. PostgreSQL Database with pgvector extension support
   - name: propbot-postgres
     plan: starter
     region: singapore
     postgresMajorVersion: 16
     databaseName: propbot_pro
     user: propbot
-
-  # 4. Redis Key-Value Store
-  - name: propbot-redis
-    type: redis
-    plan: starter
-    region: singapore
-    ipAllowList: []

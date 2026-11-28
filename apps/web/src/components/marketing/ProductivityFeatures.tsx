@@ -35,7 +35,7 @@ export const ProductivityFeatures: React.FC = () => {
     <section ref={root} id="highlights" className={`pf ${sectionPad}`} aria-labelledby="pf-title">
       <style>{CSS}</style>
       <div className={container}>
-        <SectionHead id="pf-title" n="08a" label="Highlights" title="Everything your sales desk needs" lead="Four things PropBot does while your team is busy selling." center />
+        <SectionHead id="pf-title" title="Everything your sales desk needs" lead="Four things PropBot does while your team is busy selling." center />
         <div className="pf-grid mt-12">
           {CARDS.map((c, i) => (
             <article key={c.title} className="pf-card pf-rv" style={{ transitionDelay: `${(i % 2) * 0.1}s` }}>

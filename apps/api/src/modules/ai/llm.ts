@@ -4,9 +4,9 @@ import { pino } from 'pino';
 const log = pino({ level: process.env.LOG_LEVEL ?? 'info' });
 
 /**
- * Single entry point for Google Gemini (chat, RAG answering, embeddings, sentiment).
- * LLM_PROVIDER selects the backend; "gemini" is the default. OpenAI/Anthropic remain
- * available in ModelRouter only when LLM_PROVIDER is set to them.
+ * Google Gemini client (chat, streaming, embeddings) plus the error classification shared by all providers.
+ * App code does not call this file directly: it goes through ModelRouter (router.ts), which picks the
+ * provider via providers.ts (AI_DEFAULT_PROVIDER / AI_FALLBACK_PROVIDER).
  */
 export type LlmProvider = 'gemini' | 'openai' | 'anthropic';
 
@@ -17,7 +17,7 @@ export const LLM_FALLBACK_MESSAGE =
   "I'm having a little trouble right now. Please share your phone number and our team will get back to you shortly.";
 
 export function getLlmProvider(): LlmProvider {
-  const raw = (process.env.LLM_PROVIDER ?? '').toLowerCase();
+  const raw = (process.env.AI_DEFAULT_PROVIDER || process.env.LLM_PROVIDER || '').toLowerCase();
   if (raw === 'openai' || raw === 'anthropic' || raw === 'gemini') return raw;
   return 'gemini';
 }
@@ -33,6 +33,8 @@ export type LlmErrorKind =
   | 'model_not_found'
   | 'timeout'
   | 'unavailable'
+  | 'bad_request'
+  | 'empty'
   | 'unknown';
 
 export class LlmError extends Error {
@@ -46,28 +48,34 @@ export class LlmError extends Error {
   }
 }
 
-/** Maps SDK/HTTP failures to a stable, user-presentable classification. */
-export function classifyLlmError(err: unknown): LlmError {
+/** Maps SDK/HTTP failures of any provider to a stable, user-presentable classification. */
+export function classifyLlmError(err: unknown, provider = 'Gemini'): LlmError {
   if (err instanceof LlmError) return err;
-  const e = err as { status?: number; code?: number; message?: string; name?: string };
-  const status = e?.status ?? e?.code;
+  const e = err as { status?: number; code?: number | string; message?: string; name?: string; cause?: { code?: string } };
+  const status = typeof e?.status === 'number' ? e.status : typeof e?.code === 'number' ? e.code : undefined;
   const msg = e?.message ?? String(err);
-  if (e?.name === 'AbortError' || /timed? ?out|aborted/i.test(msg)) {
-    return new LlmError('timeout', 'Gemini request timed out', true);
+  if (e?.name === 'AbortError' || e?.name === 'TimeoutError' || /timed? ?out|aborted/i.test(msg)) {
+    return new LlmError('timeout', `${provider} request timed out`, true);
   }
   if (status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(msg)) {
-    // Not retried: an exhausted quota will not recover within the backoff window, so fail fast to the
-    // offline fallback instead of making the visitor wait.
-    return new LlmError('quota', 'Gemini quota or rate limit exceeded', false);
+    // Not retried on the same provider: an exhausted quota will not recover within the backoff window.
+    // The router may still hand the request to the fallback provider.
+    return new LlmError('quota', `${provider} quota or rate limit exceeded`, false);
   }
   if (status === 401 || status === 403 || /API key (not valid|expired)|API_KEY_INVALID|PERMISSION_DENIED/i.test(msg)) {
-    return new LlmError('invalid_key', 'Gemini API key is invalid or not permitted', false);
+    return new LlmError('invalid_key', `${provider} API key is invalid or not permitted`, false);
   }
-  if (status === 404 || /not found|NOT_FOUND/i.test(msg)) {
-    return new LlmError('model_not_found', `Gemini model not found (${getGeminiModel()})`, false);
+  if (status === 404 || /NOT_FOUND|model.*not found/i.test(msg)) {
+    return new LlmError('model_not_found', `${provider} model not found`, false);
   }
-  if (status === 500 || status === 502 || status === 503 || status === 504 || /UNAVAILABLE|overloaded/i.test(msg)) {
-    return new LlmError('unavailable', 'Gemini service temporarily unavailable', true);
+  if (status !== undefined && status >= 500 && status <= 599) {
+    return new LlmError('unavailable', `${provider} service temporarily unavailable`, true);
+  }
+  if (status !== undefined && status >= 400 && status <= 499) {
+    return new LlmError('bad_request', `${provider} rejected the request (HTTP ${status})`, false);
+  }
+  if (/UNAVAILABLE|overloaded|fetch failed|ECONNREFUSED|ECONNRESET|ENOTFOUND|EAI_AGAIN|socket hang up|network/i.test(`${msg} ${e?.cause?.code ?? ''}`)) {
+    return new LlmError('unavailable', `${provider} service temporarily unavailable`, true);
   }
   return new LlmError('unknown', msg.slice(0, 200), false);
 }
@@ -248,11 +256,11 @@ export async function generateTextStream(
 }
 
 /** Returns a vector, or throws LlmError. Callers decide on a deterministic fallback. */
-export async function embedText(text: string, dimension?: number): Promise<number[]> {
+export async function embedText(text: string, dimension?: number, model?: string): Promise<number[]> {
   const client = getClient();
   const res = await withRetry(() =>
     client.models.embedContent({
-      model: process.env.GEMINI_EMBEDDING_MODEL?.trim() || DEFAULT_GEMINI_EMBEDDING_MODEL,
+      model: model || process.env.GEMINI_EMBEDDING_MODEL?.trim() || DEFAULT_GEMINI_EMBEDDING_MODEL,
       contents: text.slice(0, 8000),
       config: dimension ? { outputDimensionality: dimension } : undefined,
     }),

@@ -39,7 +39,10 @@ describe('upload guard (unit)', () => {
   it('enforces extension and MIME allow-lists', () => {
     expect(reject(() => validateUpload({ fileName: 'run.exe', buffer: b('x') }))?.code).toBe('UNSUPPORTED_FILE_TYPE');
     expect(reject(() => validateUpload({ fileName: 'noext', buffer: b('x') }))?.code).toBe('UNSUPPORTED_FILE_TYPE');
-    expect(reject(() => validateUpload({ fileName: 'page.html', buffer: b('<p>x</p>') }))?.code).toBe('UNSUPPORTED_FILE_TYPE');
+    expect(reject(() => validateUpload({ fileName: 'page.php', buffer: b('<p>x</p>') }))?.code).toBe('UNSUPPORTED_FILE_TYPE');
+    // HTML is a supported knowledge format (markup is stripped to text); a fake XLSX is still caught by its content
+    expect(reject(() => validateUpload({ fileName: 'page.html', buffer: b('<p>x</p>') }))).toBeNull();
+    expect(reject(() => validateUpload({ fileName: 'sheet.xlsx', buffer: b('not a zip') }))?.code).toBe('CONTENT_MISMATCH');
     expect(reject(() => validateUpload({ fileName: 'a.csv', mimeType: 'image/png', buffer: b('a,b') }))?.code).toBe('MIME_MISMATCH');
     // generic binary type from some clients is tolerated; content checks decide
     expect(() => validateUpload({ fileName: 'a.txt', mimeType: 'application/octet-stream', buffer: b('fine') })).not.toThrow();

@@ -84,7 +84,7 @@ describe('P1: agents, versions and runtime', () => {
       expect(ok.status).toBe(200);
       expect(ok.body.data).toMatchObject({ id: v1, version: 1, temperature: 0.4, model: 'gemini-2.0-flash-lite' });
 
-      expect((await api('put', `/api/agents/${agentId}/draft`).send({ model: 'gpt-4o' })).status).toBe(400);
+      expect((await api('put', `/api/agents/${agentId}/draft`).send({ model: 'not-a-real-model' })).status).toBe(400);
       expect((await api('put', `/api/agents/${agentId}/draft`).send({ temperature: 3 })).status).toBe(400);
       expect((await api('put', `/api/agents/${agentId}/draft`).send({ variables: [{ key: 'Bad Key!' }] })).status).toBe(400);
 
@@ -235,7 +235,11 @@ describe('P1: agents, versions and runtime', () => {
         .post('/public/message')
         .set('Authorization', `Bearer ${r.body.data.sessionToken}`)
         .send({ conversationId: r.body.data.conversationId, message: 'hello' });
-      expect(spy.mock.calls[0]![3]).toBeUndefined();
+      // No agent: only conversation memory is passed, no agent persona / model / source scoping
+      const opts = spy.mock.calls[0]![3] as Record<string, unknown> | undefined;
+      expect(opts?.agentInstructions).toBeUndefined();
+      expect(opts?.model).toBeUndefined();
+      expect(opts?.sourceIds).toBeUndefined();
     });
 
     it('scopes retrieval to the agent\'s sources and knowledge references', async () => {

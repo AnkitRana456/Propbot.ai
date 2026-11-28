@@ -14,6 +14,7 @@ import { VoiceSettingsTab } from '../components/settings/VoiceSettingsTab.js';
 import { EnterpriseSecurityTab } from '../components/settings/EnterpriseSecurityTab.js';
 import { IntegrationsTab } from '../components/settings/IntegrationsTab.js';
 import type { CompanyBranding, OperationsSettings, AiControlsSettings } from '@propbot/shared';
+import { SubNav, SUBNAV } from '../components/layout/SubNav.js';
 
 export const SettingsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<
@@ -44,6 +45,7 @@ export const SettingsPage: React.FC = () => {
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-8">
+      <SubNav label="Settings pages" items={SUBNAV.settings} />
       {/* Page Title */}
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">

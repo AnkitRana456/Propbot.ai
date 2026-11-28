@@ -1,7 +1,12 @@
 import { pino } from 'pino';
-import { generateText, generateTextStream, getGeminiModel, getLlmProvider } from './llm.js';
-import { findModel } from '@propbot/shared';
+import { classifyLlmError, LlmError, LLM_FALLBACK_MESSAGE, type ChatTurn } from './llm.js';
+import { estimateCostUsd } from '@propbot/shared';
 import { recordLlmCall, toGeminiHistory, type LlmTrace } from './llm-call-log.js';
+import { createStreamGuard, guardOutput } from './guardrails.js';
+import { configuredProviders, isFallbackEligible, planCalls, type ProviderId } from './providers.js';
+
+/** First line of the turn that carries a summary of older conversation (see agent-chat.ts). */
+export const SUMMARY_PREFIX = '[Summary of the earlier conversation]';
 
 export const aiLogger = pino({
   level: process.env.LOG_LEVEL ?? 'info',
@@ -22,8 +27,10 @@ export interface ModelCallParams {
   promptVersion?: string;
   temperature?: number;
   maxTokens?: number;
-  /** Gemini model id chosen by an agent (must be in the model registry; otherwise the default is used). */
+  /** Model id chosen by an agent (must be in the model registry; otherwise the default is used). It also decides the provider. */
   model?: string;
+  /** Ask for a JSON object (structured output). Callers must still validate what comes back. */
+  json?: boolean;
   /** Earlier turns of the conversation, oldest first. */
   history?: Array<{ role: 'visitor' | 'assistant'; content: string }>;
   /** Who is asking, for the llm_calls log. */
@@ -42,19 +49,23 @@ export interface ModelCallResult {
   costUsd: number;
   latencyMs: number;
   circuitBreakerTripped: boolean;
+  /** Set when the primary provider failed and another one answered. */
+  fallbackFrom?: ProviderId;
+  /** Why no provider answered, or why a stream stopped early. */
+  errorKind?: string;
+  /** A stream broke after some text was already delivered; `text` holds what the visitor saw. */
+  interrupted?: boolean;
+  /** The output guard replaced the reply (it contained a secret-looking value or the system prompt). */
+  outputBlocked?: boolean;
+  /** Providers that were tried and failed before the answer (never contains keys). */
+  attempts?: ProviderAttempt[];
 }
 
-// Approximate cost rates per 1,000 tokens (USD)
-const PRICING: Record<string, { prompt: number; completion: number }> = {
-  'gpt-4o-mini': { prompt: 0.00015, completion: 0.0006 },
-  'gpt-4o': { prompt: 0.005, completion: 0.015 },
-  'gemini-2.5-flash': { prompt: 0.0003, completion: 0.0025 },
-  'gemini-2.0-flash': { prompt: 0.0001, completion: 0.0004 },
-  'gemini-2.0-flash-lite': { prompt: 0.00005, completion: 0.0002 },
-  'gemini-2.5-pro': { prompt: 0.00125, completion: 0.005 },
-  'claude-sonnet-4-20250514': { prompt: 0.003, completion: 0.015 },
-  fallback_offline: { prompt: 0, completion: 0 },
-};
+export interface ProviderAttempt {
+  provider: ProviderId;
+  model: string;
+  errorKind: string;
+}
 
 export class ProviderNotConfiguredError extends Error {
   readonly code = 'PROVIDER_NOT_CONFIGURED';
@@ -65,16 +76,12 @@ export class ProviderNotConfiguredError extends Error {
 }
 
 export class ModelRouter {
-  private primaryFailureCount = 0;
+  /** Per-provider circuit breaker: after 3 provider-side failures in a row a provider is skipped for 30 s. */
+  private breakers = new Map<string, { failures: number; openUntil: number }>();
   private readonly failureThreshold = 3;
-  private circuitBreakerOpenUntil = 0;
 
   isConfigured(): boolean {
-    return Boolean(
-      process.env.OPENAI_API_KEY ||
-      process.env.ANTHROPIC_API_KEY ||
-      process.env.GEMINI_API_KEY,
-    );
+    return configuredProviders().length > 0;
   }
 
   /**
@@ -88,25 +95,28 @@ export class ModelRouter {
       .replace(/\b(?:\d{4}[-\s]?){3}\d{4}\b/g, '[CARD]');
   }
 
-  isCircuitBreakerOpen(): boolean {
-    return Date.now() < this.circuitBreakerOpenUntil;
+  isCircuitBreakerOpen(provider = 'gemini'): boolean {
+    return Date.now() < (this.breakers.get(provider)?.openUntil ?? 0);
   }
 
-  tripCircuitBreaker(cooldownMs = 30000): void {
-    this.circuitBreakerOpenUntil = Date.now() + cooldownMs;
-    aiLogger.warn({ cooldownMs }, 'Primary AI provider circuit breaker TRIPPED. Routing to fallback.');
+  tripCircuitBreaker(cooldownMs = 30000, provider = 'gemini'): void {
+    this.breakers.set(provider, { failures: 0, openUntil: Date.now() + cooldownMs });
+    aiLogger.warn({ cooldownMs, provider }, 'AI provider circuit breaker TRIPPED. Routing to fallback.');
   }
 
-  recordPrimarySuccess(): void {
-    this.primaryFailureCount = 0;
-    this.circuitBreakerOpenUntil = 0;
+  recordPrimarySuccess(provider = 'gemini'): void {
+    this.breakers.delete(provider);
   }
 
-  recordPrimaryFailure(): void {
-    this.primaryFailureCount++;
-    if (this.primaryFailureCount >= this.failureThreshold) {
-      this.tripCircuitBreaker();
-    }
+  recordPrimaryFailure(provider = 'gemini'): void {
+    const failures = (this.breakers.get(provider)?.failures ?? 0) + 1;
+    if (failures >= this.failureThreshold) this.tripCircuitBreaker(30000, provider);
+    else this.breakers.set(provider, { failures, openUntil: 0 });
+  }
+
+  /** Test seam: forget all breaker state. */
+  resetCircuitBreakers(): void {
+    this.breakers.clear();
   }
 
   /**
@@ -460,494 +470,189 @@ export class ModelRouter {
   }
 
   async executeCompletion(params: ModelCallParams): Promise<ModelCallResult> {
-    const result = await this.runCompletion(params);
+    const result = await this.run(params);
     recordLlmCall(params, result);
     return result;
   }
 
-  private async runCompletion(params: ModelCallParams): Promise<ModelCallResult> {
-    const startTime = Date.now();
-    const geminiKey = process.env.GEMINI_API_KEY;
-    const openaiKey = process.env.OPENAI_API_KEY;
-    const anthropicKey = process.env.ANTHROPIC_API_KEY;
-    const hasKey = Boolean(geminiKey || openaiKey || anthropicKey);
-
-    const isMockAllowed =
-      (process.env.ALLOW_OFFLINE_MOCK === 'true' ||
-        process.env.MOCK_PROVIDERS === 'true' ||
-        process.env.NODE_ENV === 'test') &&
-      process.env.NODE_ENV !== 'production';
-
-    if (!hasKey && !isMockAllowed) {
-      throw new ProviderNotConfiguredError();
-    }
-
-    // Provider selection: Gemini -> OpenAI -> Anthropic
-    let activeProvider: 'gemini' | 'openai' | 'anthropic';
-    let targetModel: string;
-
-    const preferred = getLlmProvider();
-    if (preferred === 'openai' && openaiKey) {
-      activeProvider = 'openai';
-      targetModel = params.tier === TaskTier.FAST ? 'gpt-4o-mini' : 'gpt-4o';
-    } else if (preferred === 'anthropic' && anthropicKey) {
-      activeProvider = 'anthropic';
-      targetModel = process.env.ANTHROPIC_MODEL?.trim() || 'claude-sonnet-4-20250514';
-    } else if (geminiKey) {
-      activeProvider = 'gemini';
-      targetModel = params.model && findModel(params.model) ? params.model : getGeminiModel();
-    } else if (openaiKey) {
-      activeProvider = 'openai';
-      targetModel = params.tier === TaskTier.FAST ? 'gpt-4o-mini' : 'gpt-4o';
-    } else if (anthropicKey) {
-      activeProvider = 'anthropic';
-      targetModel = process.env.ANTHROPIC_MODEL?.trim() || 'claude-sonnet-4-20250514';
-    } else {
-      activeProvider = 'openai';
-      targetModel = params.tier === TaskTier.FAST ? 'gpt-4o-mini' : 'gpt-4o';
-    }
-
-    // If circuit breaker is open or no API key, use fallback
-    if (this.isCircuitBreakerOpen() || !hasKey) {
-      const offlineReply = this.generateOfflineGroundedResponse(params);
-      const latencyMs = Date.now() - startTime;
-      const promptTokens = Math.ceil((params.systemPrompt.length + params.userMessage.length) / 4);
-      const completionTokens = Math.ceil(offlineReply.length / 4);
-
-      return {
-        text: offlineReply,
-        provider: 'fallback_offline',
-        model: 'mock-grounded-v1',
-        tokens: {
-          prompt: promptTokens,
-          completion: completionTokens,
-          total: promptTokens + completionTokens,
-        },
-        costUsd: 0,
-        latencyMs,
-        circuitBreakerTripped: this.isCircuitBreakerOpen(),
-      };
-    }
-
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 12000); // 12s timeout
-
-      let reply = '';
-      let promptTokens = 0;
-      let completionTokens = 0;
-      let totalTokens = 0;
-
-      if (activeProvider === 'gemini') {
-        clearTimeout(timeout);
-        const gen = await generateText({
-          systemPrompt: params.systemPrompt,
-          userMessage: params.userMessage,
-          history: toGeminiHistory(params.history),
-          temperature: params.temperature,
-          maxTokens: params.maxTokens,
-          model: targetModel,
-        });
-        reply = gen.text;
-        promptTokens = gen.promptTokens;
-        completionTokens = gen.completionTokens;
-        totalTokens = gen.totalTokens;
-      } else if (activeProvider === 'openai') {
-        const response = await fetch('https://api.openai.com/v1/chat/completions', {
-          method: 'POST',
-          signal: controller.signal,
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${openaiKey}`,
-          },
-          body: JSON.stringify({
-            model: targetModel,
-            messages: [
-              { role: 'system', content: params.systemPrompt },
-              { role: 'user', content: params.userMessage },
-            ],
-            temperature: params.temperature ?? 0.7,
-            max_tokens: params.maxTokens ?? 600,
-          }),
-        });
-
-        clearTimeout(timeout);
-
-        if (!response.ok) {
-          throw new Error(`OpenAI HTTP ${response.status}: ${response.statusText}`);
-        }
-
-        const data = await response.json();
-        reply = data.choices[0]?.message?.content || '';
-        const usage = data.usage || { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
-        promptTokens = usage.prompt_tokens;
-        completionTokens = usage.completion_tokens;
-        totalTokens = usage.total_tokens;
-      } else if (activeProvider === 'anthropic') {
-        const response = await fetch('https://api.anthropic.com/v1/messages', {
-          method: 'POST',
-          signal: controller.signal,
-          headers: {
-            'Content-Type': 'application/json',
-            'x-api-key': anthropicKey!,
-            'anthropic-version': '2023-06-01',
-          },
-          body: JSON.stringify({
-            model: targetModel,
-            max_tokens: params.maxTokens ?? 600,
-            temperature: params.temperature ?? 0.7,
-            system: params.systemPrompt,
-            messages: [{ role: 'user', content: params.userMessage }],
-          }),
-        });
-
-        clearTimeout(timeout);
-
-        if (!response.ok) {
-          throw new Error(`Anthropic HTTP ${response.status}: ${response.statusText}`);
-        }
-
-        const data = await response.json();
-        reply = data.content?.[0]?.text || '';
-        promptTokens = data.usage?.input_tokens ?? 0;
-        completionTokens = data.usage?.output_tokens ?? 0;
-        totalTokens = promptTokens + completionTokens;
-      }
-
-      const latencyMs = Date.now() - startTime;
-      const rate = PRICING[targetModel] || { prompt: 0.001, completion: 0.002 };
-      const costUsd =
-        (promptTokens / 1000) * rate.prompt +
-        (completionTokens / 1000) * rate.completion;
-
-      this.recordPrimarySuccess();
-
-      // Trace call (Langfuse compatible format)
-      aiLogger.info(
-        {
-          companyId: params.companyId,
-          chatbotId: params.chatbotId,
-          promptName: params.promptName || 'rag_answer',
-          promptVersion: params.promptVersion || 'v1.0',
-          tokens: totalTokens,
-          latencyMs,
-          costUsd,
-          maskedQuery: this.maskPii(params.userMessage),
-          provider: activeProvider,
-        },
-        'AI Model Router completion executed successfully',
-      );
-
-      return {
-        text: reply,
-        provider: activeProvider,
-        model: targetModel,
-        tokens: {
-          prompt: promptTokens,
-          completion: completionTokens,
-          total: totalTokens,
-        },
-        costUsd,
-        latencyMs,
-        circuitBreakerTripped: false,
-      };
-    } catch (err: unknown) {
-      this.recordPrimaryFailure();
-      aiLogger.warn(
-        { err: err instanceof Error ? err.message : err },
-        'Primary AI Provider failed. Falling back to offline fallback provider.',
-      );
-
-      // Execute fallback
-      const offlineReply = this.generateOfflineGroundedResponse(params);
-      const latencyMs = Date.now() - startTime;
-
-      return {
-        text: offlineReply,
-        provider: 'fallback_offline',
-        model: 'fallback-resilient-v1',
-        tokens: { prompt: 120, completion: 45, total: 165 },
-        costUsd: 0,
-        latencyMs,
-        circuitBreakerTripped: true,
-      };
-    }
-  }
-
-  async executeStream(
-    params: ModelCallParams,
-    onChunk: (chunk: string) => Promise<void> | void,
-  ): Promise<ModelCallResult> {
-    const result = await this.runStream(params, onChunk);
+  /**
+   * Streams chunks to onChunk. A provider that fails before its first chunk may be replaced by the fallback;
+   * once text has reached the visitor nothing is retried (no duplicated output) and `interrupted` is set.
+   */
+  async executeStream(params: ModelCallParams, onChunk: (chunk: string) => Promise<void> | void): Promise<ModelCallResult> {
+    const result = await this.run(params, onChunk);
     recordLlmCall(params, result);
     return result;
   }
 
-  private async runStream(
+  private mockAllowed(): boolean {
+    return (
+      (process.env.ALLOW_OFFLINE_MOCK === 'true' || process.env.MOCK_PROVIDERS === 'true' || process.env.NODE_ENV === 'test') &&
+      process.env.NODE_ENV !== 'production'
+    );
+  }
+
+  /** Reply used when no provider could answer. Development/test may use the deterministic mock; production never invents facts. */
+  private async unavailable(
     params: ModelCallParams,
-    onChunk: (chunk: string) => Promise<void> | void,
+    startTime: number,
+    onChunk: ((chunk: string) => Promise<void> | void) | undefined,
+    info: { errorKind?: string; attempts: ProviderAttempt[]; breaker: boolean },
   ): Promise<ModelCallResult> {
+    const mock = this.mockAllowed();
+    const text = mock ? this.generateOfflineGroundedResponse(params) : params.json ? '' : LLM_FALLBACK_MESSAGE;
+    if (onChunk && text) {
+      const words = text.split(' ');
+      for (let i = 0; i < words.length; i += 3) await onChunk(words.slice(i, i + 3).join(' ') + (i + 3 < words.length ? ' ' : ''));
+    }
+    const prompt = Math.ceil((params.systemPrompt.length + params.userMessage.length) / 4);
+    const completion = Math.ceil(text.length / 4);
+    return {
+      text,
+      provider: 'fallback_offline',
+      model: mock ? 'mock-grounded-v1' : 'unavailable',
+      tokens: { prompt, completion, total: prompt + completion },
+      costUsd: 0,
+      latencyMs: Date.now() - startTime,
+      circuitBreakerTripped: info.breaker,
+      errorKind: info.errorKind,
+      attempts: info.attempts,
+    };
+  }
+
+  private async run(params: ModelCallParams, onChunk?: (chunk: string) => Promise<void> | void): Promise<ModelCallResult> {
     const startTime = Date.now();
-    const geminiKey = process.env.GEMINI_API_KEY;
-    const openaiKey = process.env.OPENAI_API_KEY;
-    const anthropicKey = process.env.ANTHROPIC_API_KEY;
-    const hasKey = Boolean(geminiKey || openaiKey || anthropicKey);
+    const plan = planCalls(params.tier === TaskTier.FAST, params.model);
 
-    const isMockAllowed =
-      (process.env.ALLOW_OFFLINE_MOCK === 'true' ||
-        process.env.MOCK_PROVIDERS === 'true' ||
-        process.env.NODE_ENV === 'test') &&
-      process.env.NODE_ENV !== 'production';
-
-    if (!hasKey && !isMockAllowed) {
-      throw new ProviderNotConfiguredError();
+    if (plan.length === 0) {
+      if (!this.mockAllowed()) throw new ProviderNotConfiguredError();
+      return this.unavailable(params, startTime, onChunk, { errorKind: 'not_configured', attempts: [], breaker: false });
     }
 
-    let activeProvider: 'gemini' | 'openai' | 'anthropic';
-    let targetModel: string;
+    const history = fitHistory(toGeminiHistory(params.history));
+    const attempts: ProviderAttempt[] = [];
+    let lastError: LlmError | undefined;
+    // Streamed text passes through the output guard; `guard.delivered` is what the visitor actually received
+    const guard = onChunk ? createStreamGuard(onChunk) : null;
+    let produced = false;
 
-    const preferred = getLlmProvider();
-    if (preferred === 'openai' && openaiKey) {
-      activeProvider = 'openai';
-      targetModel = params.tier === TaskTier.FAST ? 'gpt-4o-mini' : 'gpt-4o';
-    } else if (preferred === 'anthropic' && anthropicKey) {
-      activeProvider = 'anthropic';
-      targetModel = process.env.ANTHROPIC_MODEL?.trim() || 'claude-sonnet-4-20250514';
-    } else if (geminiKey) {
-      activeProvider = 'gemini';
-      targetModel = params.model && findModel(params.model) ? params.model : getGeminiModel();
-    } else if (openaiKey) {
-      activeProvider = 'openai';
-      targetModel = params.tier === TaskTier.FAST ? 'gpt-4o-mini' : 'gpt-4o';
-    } else if (anthropicKey) {
-      activeProvider = 'anthropic';
-      targetModel = process.env.ANTHROPIC_MODEL?.trim() || 'claude-sonnet-4-20250514';
-    } else {
-      activeProvider = 'openai';
-      targetModel = params.tier === TaskTier.FAST ? 'gpt-4o-mini' : 'gpt-4o';
-    }
-
-    if (this.isCircuitBreakerOpen() || !hasKey) {
-      const offlineReply = this.generateOfflineGroundedResponse(params);
-      const latencyMs = Date.now() - startTime;
-      const promptTokens = Math.ceil((params.systemPrompt.length + params.userMessage.length) / 4);
-      const completionTokens = Math.ceil(offlineReply.length / 4);
-
-      // Stream words in small token chunks
-      const words = offlineReply.split(' ');
-      for (let i = 0; i < words.length; i += 3) {
-        const slice = words.slice(i, i + 3).join(' ') + (i + 3 < words.length ? ' ' : '');
-        await onChunk(slice);
+    for (const { adapter, model } of plan) {
+      if (this.isCircuitBreakerOpen(adapter.id)) {
+        attempts.push({ provider: adapter.id, model, errorKind: 'circuit_open' });
+        continue;
       }
-
-      return {
-        text: offlineReply,
-        provider: 'fallback_offline',
-        model: 'mock-grounded-v1',
-        tokens: {
-          prompt: promptTokens,
-          completion: completionTokens,
-          total: promptTokens + completionTokens,
-        },
-        costUsd: 0,
-        latencyMs,
-        circuitBreakerTripped: this.isCircuitBreakerOpen(),
+      const req = {
+        systemPrompt: params.systemPrompt,
+        userMessage: params.userMessage.slice(0, MAX_USER_MESSAGE_CHARS),
+        history,
+        temperature: params.temperature,
+        maxTokens: params.maxTokens,
+        model,
+        json: params.json,
       };
-    }
+      // One retry on the same provider for a blip (timeout / 5xx); rate limits and everything else move on at once
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const gen = guard
+            ? await adapter.stream(req, async chunk => {
+                produced = true;
+                await guard.push(chunk);
+              })
+            : await adapter.generate(req);
+          if (!gen.text.trim()) throw new LlmError('empty', `${adapter.label} returned an empty response`, false);
+          await guard?.flush();
+          const checked = guard ? { text: guard.blocked ? guard.delivered : gen.text, blocked: guard.blocked } : guardOutput(gen.text);
+          if (checked.blocked) aiLogger.warn({ companyId: params.companyId, chatbotId: params.chatbotId, provider: adapter.id }, 'AI reply blocked by output guard (secret or prompt leak)');
 
-    try {
-      if (activeProvider === 'gemini') {
-        const gen = await generateTextStream(
-          {
-            systemPrompt: params.systemPrompt,
-            userMessage: params.userMessage,
-            history: toGeminiHistory(params.history),
-            temperature: params.temperature,
-            maxTokens: params.maxTokens,
-            model: targetModel,
-          },
-          onChunk,
-        );
-        const rate = PRICING[targetModel] || { prompt: 0.0001, completion: 0.0004 };
-        const costUsd =
-          (gen.promptTokens / 1000) * rate.prompt + (gen.completionTokens / 1000) * rate.completion;
-        this.recordPrimarySuccess();
-        aiLogger.info(
-          {
-            companyId: params.companyId,
-            chatbotId: params.chatbotId,
-            promptName: params.promptName || 'public_chat_stream',
-            tokens: gen.totalTokens,
-            latencyMs: gen.latencyMs,
+          this.recordPrimarySuccess(adapter.id);
+          const costUsd = estimateCostUsd(model, gen.promptTokens, gen.completionTokens);
+          aiLogger.info(
+            {
+              companyId: params.companyId,
+              chatbotId: params.chatbotId,
+              promptName: params.promptName || (onChunk ? 'public_chat_stream' : 'rag_answer'),
+              promptVersion: params.promptVersion || 'v1.0',
+              tokens: gen.totalTokens,
+              latencyMs: gen.latencyMs,
+              costUsd,
+              maskedQuery: this.maskPii(params.userMessage).slice(0, 500),
+              provider: adapter.id,
+              model,
+              fallbackFrom: attempts[0]?.provider,
+            },
+            'AI Model Router completion executed successfully',
+          );
+          return {
+            text: checked.text,
+            provider: adapter.id,
+            model,
+            tokens: { prompt: gen.promptTokens, completion: gen.completionTokens, total: gen.totalTokens },
             costUsd,
-            maskedQuery: this.maskPii(params.userMessage),
-            provider: 'gemini',
-          },
-          'AI Model Router stream completed successfully',
-        );
-        return {
-          text: gen.text,
-          provider: 'gemini',
-          model: targetModel,
-          tokens: { prompt: gen.promptTokens, completion: gen.completionTokens, total: gen.totalTokens },
-          costUsd,
-          latencyMs: gen.latencyMs,
-          circuitBreakerTripped: false,
-        };
-      }
-
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 15000);
-
-      let response: Response;
-
-      if (activeProvider === 'openai') {
-        response = await fetch('https://api.openai.com/v1/chat/completions', {
-          method: 'POST',
-          signal: controller.signal,
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${openaiKey}`,
-          },
-          body: JSON.stringify({
-            model: targetModel,
-            messages: [
-              { role: 'system', content: params.systemPrompt },
-              { role: 'user', content: params.userMessage },
-            ],
-            temperature: params.temperature ?? 0.7,
-            max_tokens: params.maxTokens ?? 600,
-            stream: true,
-          }),
-        });
-      } else {
-        response = await fetch('https://api.anthropic.com/v1/messages', {
-          method: 'POST',
-          signal: controller.signal,
-          headers: {
-            'Content-Type': 'application/json',
-            'x-api-key': anthropicKey!,
-            'anthropic-version': '2023-06-01',
-          },
-          body: JSON.stringify({
-            model: targetModel,
-            max_tokens: params.maxTokens ?? 600,
-            temperature: params.temperature ?? 0.7,
-            system: params.systemPrompt,
-            messages: [{ role: 'user', content: params.userMessage }],
-            stream: true,
-          }),
-        });
-      }
-
-      clearTimeout(timeout);
-
-      if (!response.ok || !response.body) {
-        throw new Error(`${activeProvider} HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      let fullText = '';
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder('utf-8');
-      let buffer = '';
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (!trimmed || !trimmed.startsWith('data: ')) continue;
-          const dataStr = trimmed.slice(6);
-          if (dataStr === '[DONE]') continue;
-          try {
-            const parsed = JSON.parse(dataStr);
-            let contentChunk: string | undefined;
-
-            if (activeProvider === 'openai') {
-              contentChunk = parsed.choices?.[0]?.delta?.content;
-            } else if (activeProvider === 'anthropic') {
-              if (parsed.type === 'content_block_delta') {
-                contentChunk = parsed.delta?.text;
-              }
-            }
-
-            if (contentChunk) {
-              fullText += contentChunk;
-              await onChunk(contentChunk);
-            }
-          } catch {
-            // Ignore parse errors on partial chunks
+            latencyMs: Date.now() - startTime,
+            circuitBreakerTripped: false,
+            fallbackFrom: attempts[0]?.provider,
+            attempts,
+            ...(checked.blocked ? { outputBlocked: true } : {}),
+          };
+        } catch (err) {
+          lastError = classifyLlmError(err, adapter.label);
+          aiLogger.warn({ provider: adapter.id, model, kind: lastError.kind, attempt: attempt + 1 }, 'AI provider call failed');
+          if (guard && produced) {
+            // Text already reached the visitor: keep it, never restart on another provider
+            await guard.flush();
+            const delivered = guard.delivered;
+            const completion = Math.ceil(delivered.length / 4);
+            const prompt = Math.ceil((params.systemPrompt.length + params.userMessage.length) / 4);
+            return {
+              text: delivered,
+              provider: adapter.id,
+              model,
+              tokens: { prompt, completion, total: prompt + completion },
+              costUsd: estimateCostUsd(model, prompt, completion),
+              latencyMs: Date.now() - startTime,
+              circuitBreakerTripped: false,
+              interrupted: true,
+              errorKind: lastError.kind,
+              attempts,
+            };
           }
+          if (!(lastError.retryable && attempt === 0)) break;
         }
       }
-
-      const promptTokens = Math.ceil((params.systemPrompt.length + params.userMessage.length) / 4);
-      const completionTokens = Math.ceil(fullText.length / 4);
-      const rate = PRICING[targetModel] || { prompt: 0.001, completion: 0.002 };
-      const costUsd =
-        (promptTokens / 1000) * rate.prompt +
-        (completionTokens / 1000) * rate.completion;
-      const latencyMs = Date.now() - startTime;
-
-      this.recordPrimarySuccess();
-
-      aiLogger.info(
-        {
-          companyId: params.companyId,
-          chatbotId: params.chatbotId,
-          promptName: params.promptName || 'public_chat_stream',
-          tokens: promptTokens + completionTokens,
-          latencyMs,
-          costUsd,
-          maskedQuery: this.maskPii(params.userMessage),
-          provider: activeProvider,
-        },
-        'AI Model Router stream completed successfully',
-      );
-
-      return {
-        text: fullText,
-        provider: activeProvider,
-        model: targetModel,
-        tokens: {
-          prompt: promptTokens,
-          completion: completionTokens,
-          total: promptTokens + completionTokens,
-        },
-        costUsd,
-        latencyMs,
-        circuitBreakerTripped: false,
-      };
-    } catch (err: unknown) {
-      this.recordPrimaryFailure();
-      aiLogger.warn(
-        { err: err instanceof Error ? err.message : err },
-        'Primary AI Provider stream failed. Falling back to offline fallback generator.',
-      );
-
-      const offlineReply = this.generateOfflineGroundedResponse(params);
-      const words = offlineReply.split(' ');
-      for (let i = 0; i < words.length; i += 3) {
-        const slice = words.slice(i, i + 3).join(' ') + (i + 3 < words.length ? ' ' : '');
-        await onChunk(slice);
-      }
-
-      const latencyMs = Date.now() - startTime;
-      return {
-        text: offlineReply,
-        provider: 'fallback_offline',
-        model: 'fallback-resilient-v1',
-        tokens: { prompt: 120, completion: 45, total: 165 },
-        costUsd: 0,
-        latencyMs,
-        circuitBreakerTripped: true,
-      };
+      attempts.push({ provider: adapter.id, model, errorKind: lastError?.kind ?? 'unknown' });
+      // Bad input, a wrong key or a missing model would fail the same way elsewhere or hide a config error: stop here
+      if (!lastError || !isFallbackEligible(lastError)) break;
+      this.recordPrimaryFailure(adapter.id);
     }
+
+    return this.unavailable(params, startTime, onChunk, {
+      errorKind: lastError?.kind ?? 'circuit_open',
+      attempts,
+      breaker: attempts.some(a => a.errorKind === 'circuit_open'),
+    });
   }
+}
+
+/** Longest visitor message forwarded to a model (about 3,000 tokens). Longer input is cut, not rejected. */
+const MAX_USER_MESSAGE_CHARS = 12_000;
+
+/**
+ * Token-aware history: keeps the most recent turns that fit the budget (AI_HISTORY_TOKEN_BUDGET, default 3000
+ * tokens, estimated at 4 characters per token). A leading summary turn, when present, is always kept.
+ */
+export function fitHistory(history: ChatTurn[] | undefined, budgetTokens = Number(process.env.AI_HISTORY_TOKEN_BUDGET) || 3000): ChatTurn[] | undefined {
+  if (!history?.length) return history;
+  const cost = (t: ChatTurn) => Math.ceil(t.text.length / 4) + 4;
+  const summary = history[0]!.text.startsWith(SUMMARY_PREFIX) ? history[0]! : undefined;
+  let remaining = budgetTokens - (summary ? cost(summary) : 0);
+  const kept: ChatTurn[] = [];
+  for (let i = history.length - 1; i >= (summary ? 1 : 0); i--) {
+    const turn = { ...history[i]!, text: history[i]!.text.slice(0, 4000) };
+    if (cost(turn) > remaining) break;
+    remaining -= cost(turn);
+    kept.unshift(turn);
+  }
+  return summary ? [summary, ...kept] : kept;
 }
 
 export const modelRouter = new ModelRouter();

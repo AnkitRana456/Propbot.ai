@@ -24,6 +24,7 @@ import { AdSourcesTab } from '../components/analytics/AdSourcesTab.js';
 import { ForecastModal } from '../components/analytics/ForecastModal.js';
 import { BarChart3, Users, Clock, Sparkles, Target } from 'lucide-react';
 import { useAdSources } from '../services/analytics.service.js';
+import { SubNav, SUBNAV } from '../components/layout/SubNav.js';
 
 export const AnalyticsPage: React.FC = () => {
   const [filter, setFilter] = useState<AnalyticsFilter>({ period: '30d' });
@@ -95,6 +96,7 @@ export const AnalyticsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <SubNav label="Analytics pages" items={SUBNAV.analytics} />
       {/* Header with period controls and action buttons */}
       <AnalyticsHeader
         filter={filter}

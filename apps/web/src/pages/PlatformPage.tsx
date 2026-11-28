@@ -14,9 +14,8 @@ import { ProductExplorer } from '../components/marketing/ProductExplorer.js';
 import { PropertyShowcase } from '../components/marketing/PropertyShowcase.js';
 import { EstateReveal } from '../components/marketing/EstateReveal.js';
 import { PhoneFeatures } from '../components/marketing/PhoneFeatures.js';
-import { PriceCalculator } from '../components/marketing/PriceCalculator.js';
 import { ProductivityFeatures } from '../components/marketing/ProductivityFeatures.js';
-import { BuiltFor, ClosingDemo, Faq, FeatureGrid, Hero, HowItWorks, MarketingFooter, Pricing, ProductTour, ProofBand, TrustStrip, UseCases } from '../components/marketing/Sections.js';
+import { ClosingDemo, Faq, FeatureGrid, Hero, MarketingFooter, Pricing, ProductTour, ProofBand, TrustStrip, UseCases } from '../components/marketing/Sections.js';
 
 /** The public marketing site at "/". */
 export const PlatformPage: React.FC = () => {
@@ -42,21 +41,18 @@ export const PlatformPage: React.FC = () => {
         <main id="main" tabIndex={-1} className="focus:outline-none">
           <Hero />
           <TrustStrip />
+          <Compare />
+          <EstateReveal />
           <Journey />
           <ProductTour />
           <ProofBand />
-          <Compare />
-          <EstateReveal />
-          <PropertyShowcase />
-          <ProductExplorer />
-          <UseCases />
           <ProductivityFeatures />
-          <FeatureGrid />
-          <BuiltFor />
           <PhoneFeatures />
-          <HowItWorks />
+          <ProductExplorer />
+          <PropertyShowcase />
+          <UseCases />
+          <FeatureGrid />
           <RoiCalculator />
-          <PriceCalculator />
           <Pricing />
           <Faq />
           <ClosingDemo />

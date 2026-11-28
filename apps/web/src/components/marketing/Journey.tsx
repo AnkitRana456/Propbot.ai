@@ -142,7 +142,7 @@ export const Journey: React.FC = () => {
     return () => st.kill();
   }, [pinned]);
 
-  const head = <SectionHead id="journey-title" n="02" label="One enquiry, one journey" title="Follow one buyer from first message to booked" lead="Scroll to move the lead along. Every step below happens without anyone on your team lifting a finger." />;
+  const head = <SectionHead id="journey-title" title="Follow one buyer from first message to booked" lead="Scroll to move the lead along. Every step below happens without anyone on your team lifting a finger." />;
 
   if (!pinned)
     return (

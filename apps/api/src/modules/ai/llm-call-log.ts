@@ -28,6 +28,9 @@ interface CallResultLike {
   tokens: { prompt: number; completion: number; total: number };
   latencyMs: number;
   circuitBreakerTripped: boolean;
+  fallbackFrom?: string;
+  errorKind?: string;
+  interrupted?: boolean;
 }
 
 /** UUID check: callers sometimes pass placeholder ids (tests, previews) that must not hit uuid columns. */
@@ -51,14 +54,16 @@ export function recordLlmCall(params: CallParamsLike, result: CallResultLike): v
       conversationId: uuidOrNull(params.trace?.conversationId),
       channel: params.trace?.channel ?? null,
       purpose: params.trace?.purpose ?? 'chat',
+      provider: result.provider,
+      fallbackFrom: result.fallbackFrom ?? null,
       model: result.model,
       promptTokens: result.tokens.prompt,
       completionTokens: result.tokens.completion,
       totalTokens: result.tokens.total,
       latencyMs: result.latencyMs,
       costUsd: fallback ? '0' : estimateCostUsd(result.model, result.tokens.prompt, result.tokens.completion).toFixed(6),
-      status: fallback ? 'fallback' : 'ok',
-      errorKind: fallback ? 'provider_unavailable' : null,
+      status: fallback ? 'fallback' : result.interrupted ? 'interrupted' : 'ok',
+      errorKind: result.errorKind ?? (fallback ? 'provider_unavailable' : null),
     })
     .catch(err => log.warn({ err: err instanceof Error ? err.message : err }, 'Could not record llm call'));
   // Usage metering (tracking only): the base for credits when pricing is decided

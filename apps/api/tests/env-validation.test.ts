@@ -42,8 +42,8 @@ describe('Environment Startup Validation (Zod Guard)', () => {
     process.env.OPENAI_API_KEY = 'sk-proj-test-1234567890abcdef';
     const summary = getMaskedConfigSummary();
 
-    expect(summary.llmProvider).toContain('OpenAI');
-    expect(summary.llmProvider).toContain('••••••••cdef');
-    expect(summary.llmProvider).not.toContain('1234567890');
+    expect(summary.llmProviders).toContain('OpenAI');
+    expect(summary.llmProviders).toContain('••••••••cdef');
+    expect(summary.llmProviders).not.toContain('1234567890');
   });
 });

@@ -178,7 +178,7 @@ export function WhatsAppChatThread({ conversation, isLoading }: WhatsAppChatThre
           </div>
           <button
             onClick={() => setSelectedTemplate('property_inquiry_details')}
-            className="px-2 py-0.5 text-[11px] font-semibold bg-amber-200 hover:bg-amber-300 rounded text-amber-900 dark:text-amber-300 transition"
+            className="px-2 py-0.5 text-[11px] font-semibold bg-amber-200 hover:bg-amber-300 dark:bg-amber-400/20 dark:hover:bg-amber-400/30 rounded text-amber-900 dark:text-amber-300 transition"
           >
             Select Template
           </button>

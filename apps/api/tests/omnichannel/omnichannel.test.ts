@@ -346,7 +346,8 @@ describe('P4: omnichannel inbox, lead sources, channels', () => {
 
       const list = (await api('get', '/api/inbox').query({ channel: 'instagram' })).body.data.items;
       expect(list).toHaveLength(1);
-      expect(list[0]).toMatchObject({ status: 'needs_human', awaitingReply: 2, contactName: 'Instagram user _777', contactPhone: null });
+      // Social conversations are answered by the AI (commit 738938d), so they stay in 'bot' until a human takes over
+      expect(list[0]).toMatchObject({ status: 'bot', contactName: 'Instagram user _777', contactPhone: null });
       const reply = await api('post', `/api/inbox/${list[0].id}/reply`).send({ content: 'Starts at 85 L. Possession Dec 2027.' });
       expect(reply.status, JSON.stringify(reply.body)).toBe(200);
       expect(reply.body.data.messages.at(-1).metadata.provider).toBe('mock_instagram');

@@ -13,15 +13,6 @@ export function useSeen<T extends Element>(): [React.RefObject<T>, boolean] {
   return [ref, seen];
 }
 
-/** Small mono label above a headline: "FIG. 03 — LEAD CAPTURE". */
-export const Fig: React.FC<{ n: string; label: string; center?: boolean }> = ({ n, label, center }) => (
-  <p className={`fig ${center ? 'center' : ''}`}>
-    <b>FIG. {n}</b>
-    <i aria-hidden />
-    {label}
-  </p>
-);
-
 /** Text whose words rise out of a mask when it scrolls into view. */
 export const Words: React.FC<{ text: string; from?: number }> = ({ text, from = 0 }) => {
   const [ref, seen] = useSeen<HTMLSpanElement>();
@@ -44,11 +35,10 @@ export const Wipe: React.FC<{ className?: string }> = ({ className = '' }) => {
   return <span ref={ref} aria-hidden className={`wipe ${seen ? 'in' : ''} ${className}`} />;
 };
 
-/** Section heading: figure label, serif headline with a word reveal, optional lead. */
-export const SectionHead: React.FC<{ id: string; n: string; label: string; title: string; lead?: string; center?: boolean; className?: string }> = ({ id, n, label, title, lead, center, className = '' }) => (
+/** Section heading: a hairline, the headline with a word reveal, optional lead. */
+export const SectionHead: React.FC<{ id: string; title: string; lead?: string; center?: boolean; className?: string }> = ({ id, title, lead, center, className = '' }) => (
   <div className={`${center ? 'mx-auto max-w-2xl text-center' : 'max-w-2xl'} ${className}`}>
     <Wipe className="mb-5" />
-    <Fig n={n} label={label} center={center} />
     <h2 id={id} className="text-3xl font-bold tracking-tight text-text sm:text-4xl">
       <Words text={title} />
     </h2>

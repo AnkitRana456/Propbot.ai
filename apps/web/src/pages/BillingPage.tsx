@@ -195,7 +195,7 @@ export const BillingPage: React.FC = () => {
   return (
     <div className="space-y-6 pb-12">
       <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card dark:border-slate-800 dark:bg-slate-900">
-        <h1 className="font-serif text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Payments &amp; credits</h1>
+        <h1 className="font-serif text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Buyer payments</h1>
         <p className="mt-1 text-xs text-slate-500 sm:text-sm">Collect booking tokens, manage prepaid credits and your GST details. Plans and invoices are on the <Link to="/subscription" className="font-semibold text-accent">Subscription</Link> page.</p>
       </div>
       <div className="flex gap-1 border-b border-slate-200 dark:border-slate-800" role="tablist">

@@ -47,15 +47,15 @@ export const SITE = {
 
 /** Floors of the progress tower: one per section, top of the page first. */
 export const FLOORS = [
-  { id: 'top', label: 'Pipeline' },
+  { id: 'top', label: 'Home' },
+  { id: 'compare', label: 'Before / after' },
   { id: 'journey', label: 'Journey' },
   { id: 'tour', label: 'Dashboard' },
-  { id: 'compare', label: 'Before / after' },
-  { id: 'showcase', label: 'Properties' },
+  { id: 'highlights', label: 'Highlights' },
   { id: 'explore', label: 'Products' },
+  { id: 'showcase', label: 'Properties' },
   { id: 'use-cases', label: 'Use cases' },
   { id: 'features', label: 'Features' },
-  { id: 'how', label: 'Setup' },
   { id: 'roi', label: 'ROI' },
   { id: 'pricing', label: 'Pricing' },
   { id: 'faq', label: 'FAQ' },

@@ -32,7 +32,7 @@ import { assignmentService } from '../crm/assignment.service.js';
 import { speechToTextProvider } from '../ai/speech-to-text.provider.js';
 
 import { isFrustrated } from '../ai/llm.js';
-import { prepareAgentTurn, collectAttributes } from '../agents/agent-chat.js';
+import { prepareAgentTurn, collectAttributes, loadConversationHistory } from '../agents/agent-chat.js';
 import { openSecret, sealSecret } from '../../utils/crypto-vault.js';
 
 export class WhatsAppService {
@@ -802,7 +802,8 @@ export class WhatsAppService {
           companyId,
           botIdForRag,
           { query: msgText },
-          agentTurn?.options,
+          // Bots without a published agent still get the conversation memory
+          agentTurn?.options ?? { history: await loadConversationHistory(conv.id, msgText, 12, companyId) },
         );
         if (ragResult?.answer) {
           aiAnswer = ragResult.answer;

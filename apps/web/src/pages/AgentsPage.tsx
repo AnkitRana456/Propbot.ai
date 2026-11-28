@@ -12,6 +12,7 @@ import {
 import { Badge } from '../components/ui/Badge.js';
 import { EmptyState } from '../components/common/EmptyState.js';
 import { Skeleton } from '../components/common/Skeleton.js';
+import { SubNav, SUBNAV } from '../components/layout/SubNav.js';
 
 const TEMPLATE_ICON_TINT: Record<string, string> = {
   lead_qualifier: 'bg-blue-500/10 text-blue-600',
@@ -191,6 +192,7 @@ export const AgentsPage: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-12">
+      <SubNav label="AI agents pages" items={SUBNAV.agents} />
       <div className="rounded-2xl border border-slate-200/90 bg-gradient-to-r from-white via-slate-50/50 to-orange-50/20 p-6 shadow-card dark:border-slate-800 dark:from-slate-900 dark:via-slate-900/90 dark:to-orange-950/10">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>

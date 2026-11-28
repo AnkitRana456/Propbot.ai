@@ -264,7 +264,7 @@ export const DataHubPage: React.FC = () => {
   return (
     <div className="space-y-6 pb-12">
       <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card dark:border-slate-800 dark:bg-slate-900">
-        <h1 className="font-serif text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Data &amp; insights</h1>
+        <h1 className="font-serif text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Segments</h1>
         <p className="mt-1 text-xs text-slate-500 sm:text-sm">Segment buyers, label conversations, measure satisfaction and check what your chatbot knows.</p>
       </div>
       <div className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-slate-800" role="tablist">

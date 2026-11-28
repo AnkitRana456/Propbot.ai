@@ -31,11 +31,26 @@ services:
       timeout: 5s
       retries: 5
 
+  # One-shot: applies database migrations, then exits. api and worker start only after it succeeded.
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ['node', 'dist/migrate.js']
+    env_file: .env.production
+    environment:
+      DATABASE_URL: postgres://propbot:propbot_password@postgres:5432/propbot_pro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
     container_name: propbot_prod_api
+    # JWT secrets, ENCRYPTION_KEY, CORS_ORIGIN, AI keys, SMTP… (production refuses to start without them)
+    env_file: .env.production
     restart: always
     ports:
       - '3000:3000'
@@ -50,12 +65,16 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   worker:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
     container_name: propbot_prod_worker
+    # JWT secrets, ENCRYPTION_KEY, CORS_ORIGIN, AI keys, SMTP… (production refuses to start without them)
+    env_file: .env.production
     restart: always
     command: ['node', 'dist/worker.js']
     environment:
@@ -68,6 +87,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
 volumes:
   postgres_prod_data:

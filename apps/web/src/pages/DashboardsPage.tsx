@@ -4,6 +4,7 @@ import { METRIC_KEYS, WIDGET_TYPES, type DashboardItem, type DashboardWidgetItem
 import { useAddWidget, useCreateDashboard, useDashboards, useDeleteDashboard, useRemoveWidget, useWidgetData } from '../services/intelligence.service.js';
 import { EmptyState } from '../components/common/EmptyState.js';
 import { Skeleton } from '../components/common/Skeleton.js';
+import { SubNav, SUBNAV } from '../components/layout/SubNav.js';
 
 const METRIC_LABEL: Record<MetricKey, string> = {
   leads_total: 'New leads',
@@ -100,6 +101,7 @@ export const DashboardsPage: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-12">
+      <SubNav label="Analytics pages" items={SUBNAV.analytics} />
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
         <div><h1 className="font-serif text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Dashboards</h1><p className="mt-1 text-xs text-slate-500 sm:text-sm">Build your own views from ready-made metrics. Share them with your team.</p></div>
         <form onSubmit={e => { e.preventDefault(); setErr(null); create.mutateAsync({ name, isShared: shared }).then(d => { setName(''); setSelected(d.id); }, x => setErr(errMsg(x, 'Could not create the dashboard.'))); }} className="flex flex-wrap items-center gap-2">

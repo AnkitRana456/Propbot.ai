@@ -1,6 +1,9 @@
 import type { Request, Response, NextFunction } from 'express';
 import { publicChatService } from './public-chat.service.js';
 
+/** One visitor message. Longer text is refused with a clear error rather than silently cut. */
+const MAX_CHAT_MESSAGE_CHARS = 4000;
+
 export class PublicChatController {
   async getConfig(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
@@ -59,6 +62,14 @@ export class PublicChatController {
         });
         return;
       }
+      if (typeof message !== 'string' || typeof conversationId !== 'string' || !message.trim()) {
+        res.status(400).json({ error: { message: 'message must be non-empty text' } });
+        return;
+      }
+      if (message.length > MAX_CHAT_MESSAGE_CHARS) {
+        res.status(413).json({ error: { message: `Message is too long (max ${MAX_CHAT_MESSAGE_CHARS} characters). Please shorten it.` } });
+        return;
+      }
 
       const wantsStream =
         stream === true ||
@@ -66,20 +77,29 @@ export class PublicChatController {
         req.headers.accept?.includes('text/event-stream');
 
       if (wantsStream) {
-        res.setHeader('Content-Type', 'text/event-stream');
+        res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
         res.setHeader('Cache-Control', 'no-cache, no-transform');
         res.setHeader('Connection', 'keep-alive');
         res.setHeader('X-Accel-Buffering', 'no');
         res.flushHeaders?.();
 
-        const result = await publicChatService.sendMessage({
-          token,
-          conversationId,
-          message,
-          onChunk: (chunk: string) => {
-            res.write(`data: ${JSON.stringify({ chunk })}\n\n`);
-          },
-        });
+        let result;
+        try {
+          result = await publicChatService.sendMessage({
+            token,
+            conversationId,
+            message,
+            onChunk: (chunk: string) => {
+              res.write(`data: ${JSON.stringify({ chunk })}\n\n`);
+            },
+          });
+        } catch (err) {
+          // Headers are already sent, so the error travels inside the stream instead of as an HTTP status
+          const status = (err as { statusCode?: number }).statusCode ?? 500;
+          res.write(`data: ${JSON.stringify({ done: true, error: status < 500 && err instanceof Error ? err.message : 'Something went wrong. Please try again.', status })}\n\n`);
+          res.end();
+          return;
+        }
 
         res.write(
           `data: ${JSON.stringify({ done: true, reply: result.reply, aiOffline: result.aiOffline, media: result.media })}\n\n`,

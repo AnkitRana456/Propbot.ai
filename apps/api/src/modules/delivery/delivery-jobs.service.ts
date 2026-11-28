@@ -170,7 +170,10 @@ export class DeliveryJobsService {
     const payload = job.payload as { lead: FlatLeadWebhookPayload; recipients?: string[] };
 
     if (job.kind === 'lead_email_alert') {
-      if (!isSmtpConfigured()) return { status: 'skipped', reason: 'Email automations disabled.' };
+      if (!isSmtpConfigured()) {
+        const reason = process.env.DISABLE_EMAIL_AUTOMATIONS === 'true' ? 'Email automations are disabled (DISABLE_EMAIL_AUTOMATIONS=true).' : 'SMTP is not configured (set SMTP_HOST).';
+        return { status: 'skipped', reason };
+      }
       const result = await sendMail(buildLeadAlertMail(payload.lead, payload.recipients ?? []));
       if (!result.sent) return { status: 'skipped', reason: 'SMTP is not configured (set SMTP_HOST).' };
       return { status: 'success', externalId: result.messageId };

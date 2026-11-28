@@ -50,7 +50,7 @@ export class IngestionQueueService {
 
       // 3. Generate embeddings
       const chunkTexts = rawChunks.map(c => c.content);
-      const embeddings = await embeddingsService.generateBatchEmbeddings(chunkTexts);
+      const { vectors: embeddings, model: embeddingModel } = await embeddingsService.embedDocuments(chunkTexts);
 
       // 4. Atomic Database Transaction: Clean old chunks, insert new chunks, mark source ready
       await db.transaction(async tx => {
@@ -68,6 +68,7 @@ export class IngestionQueueService {
             sourceId,
             content: chunk.content,
             embedding,
+            embeddingModel,
             tsv: sql`to_tsvector('english', ${chunk.content})`,
             metadata: chunk.metadata,
           });

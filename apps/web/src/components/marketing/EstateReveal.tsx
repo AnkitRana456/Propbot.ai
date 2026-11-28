@@ -27,19 +27,26 @@ export const EstateReveal: React.FC = () => {
     const ctx = gsap.context(() => {
       const imgs = q('.er-img');
       const tl = gsap.timeline({
-        scrollTrigger: { trigger: stage.current, start: 'top top', end: () => `+=${window.innerHeight * 4}`, pin: true, scrub: true, invalidateOnRefresh: true },
+        scrollTrigger: { trigger: stage.current, start: 'top top', end: () => `+=${window.innerHeight * 3}`, pin: true, scrub: 0.8, invalidateOnRefresh: true },
       });
-      tl.to(q('.er-bg'), { scale: 1, duration: 0.5, ease: 'none' }, 0);
-      tl.to(q('.er-revealer'), { clipPath: 'polygon(49.5% 0%, 50.5% 0%, 50.5% 100%, 49.5% 100%)', duration: 0.2, ease: 'none' }, 0);
-      tl.to(q('.er-revealer'), { clipPath: 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)', duration: 0.3, ease: 'none' }, 0.2);
+      tl.to(q('.er-bg'), { scale: 1, duration: 0.5, ease: 'power1.out' }, 0);
+      // the tag and the scroll hint leave first, so the opening slit never cuts through text
+      tl.to(q('.er-tag, .er-hint'), { autoAlpha: 0, y: -24, duration: 0.1, ease: 'power1.in' }, 0.02);
+      tl.to(q('.er-revealer'), { clipPath: 'polygon(49.5% 0%, 50.5% 0%, 50.5% 100%, 49.5% 100%)', duration: 0.12, ease: 'power2.inOut' }, 0.12);
+      tl.to(q('.er-revealer'), { clipPath: 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)', duration: 0.26, ease: 'power2.inOut' }, 0.24);
       // each interior overlaps the next (0.16 long, 0.04 apart), so the cascade reads as one bloom
       const start = 0.4, stagger = 0.04, dur = 0.16;
-      imgs.forEach((img, i) => tl.to(img, { clipPath: 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)', scale: 1, duration: dur, ease: 'none' }, start + i * stagger));
+      imgs.forEach((img, i) => {
+        tl.to(img, { clipPath: 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)', scale: 1, duration: dur, ease: 'power2.out' }, start + i * stagger);
+        // the photo inside settles a little slower than its frame: a hint of depth
+        tl.fromTo(img.querySelector('img'), { scale: 1.35 }, { scale: 1, duration: dur * 1.6, ease: 'power1.out' }, start + i * stagger);
+      });
       tl.to(q('.er-outro'), { scale: 1, duration: dur, ease: 'none' }, start + imgs.length * stagger + stagger * 0.5);
       tl.set(q('.er-bg, .er-content, .er-revealer, .er-images'), { autoAlpha: 0 }, 0.7);
       // the headline tears in two and leaves; -/+200 so both halves are fully gone before the pin lets go
-      tl.to(q('.er-outro.l'), { xPercent: -200, duration: 0.3, ease: 'none' }, 0.7);
-      tl.to(q('.er-outro.r'), { xPercent: 200, duration: 0.3, ease: 'none' }, 0.7);
+      tl.to(q('.er-outro.l'), { xPercent: -200, duration: 0.3, ease: 'power2.in' }, 0.7);
+      tl.to(q('.er-outro.r'), { xPercent: 200, duration: 0.3, ease: 'power2.in' }, 0.7);
+      tl.fromTo(q('.er-end > *'), { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1, stagger: 0.03, duration: 0.15, ease: 'power2.out' }, 0.82);
     }, root);
     return () => ctx.revert();
   }, [reduced]);
@@ -52,10 +59,13 @@ export const EstateReveal: React.FC = () => {
         <div className="er-end">
           <p className="er-kicker">Website · WhatsApp · Instagram · Voice</p>
           <h3>Answers in seconds. Visits on the calendar.</h3>
-          <button type="button" className="er-cta" onClick={() => scrollToId('showcase')}>See what you can sell with it</button>
+          <button type="button" className="er-cta" onClick={() => scrollToId('journey')}>Follow one buyer</button>
         </div>
         <div className="er-bg"><img src={BG} alt="" loading="lazy" referrerPolicy="no-referrer" /></div>
-        <div className="er-content"><p className="er-tag">{TAG}</p></div>
+        <div className="er-content">
+          <p className="er-tag">{TAG}</p>
+          {!reduced && <p aria-hidden className="er-hint"><span />Scroll</p>}
+        </div>
         <div className="er-revealer" />
         <div className="er-images" aria-hidden>
           {IMAGES.map(src => <div key={src} className="er-img"><img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" /></div>)}
@@ -87,6 +97,10 @@ const CSS = `
 .er-kicker { margin: 0; font-size: .8rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
 .er-end h3 { margin: 0; max-width: 16ch; font-size: clamp(1.75rem, 3.2vw, 3rem); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
 .er-cta { margin-top: 8px; height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--accent); color: var(--on-accent, #fff); font: inherit; font-weight: 600; cursor: pointer; }
+.er-hint { position: absolute; bottom: 2.25rem; left: 50%; transform: translateX(-50%); margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: .7rem; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--er-cream); text-shadow: 0 1px 8px rgba(0,0,0,.4); }
+.er-hint span { width: 22px; height: 34px; border: 2px solid var(--er-cream); border-radius: 12px; position: relative; }
+.er-hint span::after { content: ""; position: absolute; left: 50%; top: 6px; width: 3px; height: 7px; margin-left: -1.5px; border-radius: 2px; background: var(--er-cream); animation: erHint 1.6s ease-in-out infinite; }
+@keyframes erHint { 0% { transform: translateY(0); opacity: 1; } 80% { transform: translateY(12px); opacity: 0; } 100% { opacity: 0; } }
 .er-cta:hover { filter: brightness(1.08); }
 .er-cta:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 @media (max-width: 1000px) { .er-outro h2 { width: 100%; } }

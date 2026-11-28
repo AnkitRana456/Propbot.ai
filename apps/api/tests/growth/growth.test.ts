@@ -263,9 +263,19 @@ describe('Phase 15B: Growth Layer (Segments, Campaigns, Ask Your Pipeline, Booki
         .post(`/api/growth/campaigns/${campaignId}/launch`)
         .set('Authorization', `Bearer ${tokenA}`);
 
+      // Launch answers at once and dispatches in the background: wait for the campaign to complete
       expect(launchRes.status).toBe(200);
       expect(launchRes.body.success).toBe(true);
-      expect(launchRes.body.data.sentCount).toBeGreaterThanOrEqual(1);
+      expect(launchRes.body.data.status).toBe('running');
+      let done: { status: string; stats: { recipients: number; sent: number; variantA: number; variantB: number } } | undefined;
+      for (let i = 0; i < 50 && done?.status !== 'completed'; i++) {
+        await new Promise(r => setTimeout(r, 100));
+        const again = await request(app).get('/api/growth/campaigns').set('Authorization', `Bearer ${tokenA}`);
+        done = again.body.data.find((c: { id: string }) => c.id === campaignId);
+      }
+      expect(done?.status).toBe('completed');
+      expect(done!.stats.recipients).toBeGreaterThanOrEqual(1);
+      expect(done!.stats.variantA + done!.stats.variantB).toBe(done!.stats.recipients);
     });
   });
 
@@ -389,6 +399,7 @@ describe('Phase 15B: Growth Layer (Segments, Campaigns, Ask Your Pipeline, Booki
         .set('Authorization', `Bearer ${tokenA}`)
         .send({
           projectId,
+          reraNumber: 'PRM/KA/RERA/1251/310/PR/210312/004018',
           platform: 'whatsapp',
           targetAudience: 'High-net-worth investors and IT professionals in Bangalore',
           focusAspects: ['location', 'amenities', 'milestone_payment'],
@@ -396,11 +407,15 @@ describe('Phase 15B: Growth Layer (Segments, Campaigns, Ask Your Pipeline, Booki
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
-      expect(res.body.data.headline).toContain('Prestige Waterfront Residences');
-      expect(res.body.data.reraNumber).toBe('PRM/KA/RERA/1251/310/PR/210312/004018');
-      expect(res.body.data.body).toContain('PRM/KA/RERA/1251/310/PR/210312/004018');
       expect(res.body.data.isCompliant).toBe(true);
-      expect(res.body.data.complianceFlags).toHaveLength(0);
+      expect(res.body.data.generatedCopy.headline).toContain('Prestige Waterfront Residences');
+      expect(res.body.data.generatedCopy.reraNumber).toBe('PRM/KA/RERA/1251/310/PR/210312/004018');
+      expect(res.body.data.generatedCopy.disclaimer).toContain('PRM/KA/RERA/1251/310/PR/210312/004018');
+
+      // The RERA number is mandatory: copy without it would break the RERA advertising rule
+      const missing = await request(app).post('/api/growth/rera-copy/generate').set('Authorization', `Bearer ${tokenA}`).send({ projectId });
+      expect(missing.status).toBe(400);
+      expect(res.body.data.generatedCopy.body).toContain('PRM/KA/RERA/1251/310/PR/210312/004018');
     });
   });
 

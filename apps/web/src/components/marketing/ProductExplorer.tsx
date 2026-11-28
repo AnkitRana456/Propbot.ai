@@ -44,7 +44,7 @@ export const ProductExplorer: React.FC = () => {
   return (
     <section id="explore" ref={section} className={`${sectionPad} relative overflow-clip bg-surface`} aria-labelledby="explore-title">
       <div className={container}>
-        <SectionHead id="explore-title" n="06" label="The products" title="Everything your sales team needs, in one place" lead="Pick a product to see what it does. Every one of them works with the others." />
+        <SectionHead id="explore-title" title="Everything your sales team needs, in one place" lead="Pick a product to see what it does. Every one of them works with the others." />
 
         <div className="mt-10 grid gap-6 lg:grid-cols-[17rem_1fr]">
           <div

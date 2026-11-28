@@ -6,6 +6,7 @@ import { useCreateFlow, useDeleteFlow, useFlows, useFlowTemplates, useUpdateFlow
 import { Badge } from '../components/ui/Badge.js';
 import { EmptyState } from '../components/common/EmptyState.js';
 import { Skeleton } from '../components/common/Skeleton.js';
+import { SubNav, SUBNAV } from '../components/layout/SubNav.js';
 
 export const TRIGGER_LABEL: Record<string, string> = {
   new_lead: 'New lead',
@@ -118,6 +119,7 @@ export const FlowsPage: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-12">
+      <SubNav label="Automation pages" items={SUBNAV.flows} />
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-serif text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Flows</h1>

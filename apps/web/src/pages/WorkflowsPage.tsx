@@ -12,6 +12,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { apiRequest } from '../services/api-client.js';
+import { SubNav, SUBNAV } from '../components/layout/SubNav.js';
 
 interface WorkflowSimulationResult {
   runId: string;
@@ -315,6 +316,9 @@ export const WorkflowsPage: React.FC = () => {
 
   return (
     <div className="flex h-screen flex-col bg-bg text-text overflow-hidden">
+      <div className="px-4 pt-4">
+        <SubNav label="Automation pages" items={SUBNAV.flows} />
+      </div>
       {/* Top Header Bar */}
       <header className="flex h-16 items-center justify-between border-b border-border bg-surface px-6 backdrop-blur">
         <div className="flex items-center gap-3">

@@ -2,10 +2,12 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../components/layout/PageHeader.js';
 import { LeadsTable } from '../components/crm/LeadsTable.js';
+import { SubNav, SUBNAV } from '../components/layout/SubNav.js';
 
 /** Buyers who have booked or converted, shown in the same grid as Leads. */
 export const ClientsPage: React.FC = () => (
   <div>
+    <SubNav label="Leads pages" items={SUBNAV.leads} />
     <PageHeader
       title="Clients"
       description={

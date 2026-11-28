@@ -17,6 +17,7 @@ import { WebhookFilterBar } from '../components/webhooks/WebhookFilterBar.js';
 import { WebhookLogTable } from '../components/webhooks/WebhookLogTable.js';
 import { WebhookPayloadDrawer } from '../components/webhooks/WebhookPayloadDrawer.js';
 import { WebhookEndpointModal } from '../components/webhooks/WebhookEndpointModal.js';
+import { SubNav, SUBNAV } from '../components/layout/SubNav.js';
 
 export function WebhookLogsPage() {
   const [filterState, setFilterState] = useState<Partial<WebhookLogsFilter>>({
@@ -70,6 +71,7 @@ export function WebhookLogsPage() {
 
   return (
     <div className="space-y-6">
+      <SubNav label="Settings pages" items={SUBNAV.settings} />
       <PageHeader
         title="Webhook logs"
         description="Every outbound event, its retries and any dead letters. Expand a row to see the exact JSON."

@@ -40,7 +40,7 @@ export const MENUS: Record<MenuId, MenuDef> = {
     intro: 'From the first message to the site visit.',
     cols: 3,
     items: USE_CASES.map(u => ({ id: u.id, title: u.title, desc: u.body, icon: u.icon, href: useCaseHref(u.id) })),
-    footer: [{ label: `Built for ${AUDIENCES.map(a => a.title.toLowerCase()).slice(0, 3).join(', ')} and more`, href: '#built-for' }],
+    footer: [{ label: `Built for ${AUDIENCES.map(a => a.title.toLowerCase()).slice(0, 3).join(', ')} and more`, href: '#use-cases' }],
   },
   features: {
     label: 'Features',
@@ -56,11 +56,10 @@ export const MENUS: Record<MenuId, MenuDef> = {
 
 /** wide: only shown on extra-wide screens, so the bar never wraps on a laptop. */
 export const NAV_ORDER: Array<{ type: 'link'; label: string; href: string; wide?: boolean } | { type: 'menu'; id: MenuId }> = [
-  { type: 'link', label: 'Pipeline', href: '#top', wide: true },
   { type: 'menu', id: 'product' },
   { type: 'menu', id: 'usecases' },
   { type: 'menu', id: 'features' },
-  { type: 'link', label: 'How it works', href: '#how', wide: true },
+  { type: 'link', label: 'How it works', href: '#journey', wide: true },
   { type: 'link', label: 'ROI calculator', href: '#roi', wide: true },
   { type: 'link', label: 'Pricing', href: '#pricing' },
   { type: 'link', label: 'FAQ', href: '#faq', wide: true },

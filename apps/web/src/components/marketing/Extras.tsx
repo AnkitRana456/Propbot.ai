@@ -1,10 +1,12 @@
-import React, { useId, useState } from 'react';
+import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Clock, TrendingUp, X } from 'lucide-react';
 import { SUBSCRIPTION_PLANS } from '@propbot/shared';
 import { formatInr } from '../../lib/format.js';
 import { Magnetic, Odometer, SectionHead } from './Kit.js';
 import { roi, type RoiInput } from './roi.js';
 import { btnPrimary, container, sectionPad } from './styles.js';
+import { gsap } from './scroll.js';
+import { useReducedMotion } from '../../lib/use-reduced-motion.js';
 
 // ───────────────────────────────────────────────────────────── before and after
 
@@ -18,18 +20,32 @@ const COMPARE: Array<[string, string, string]> = [
 ];
 
 /**
- * Before and after as one sheet with a divider you can drag: pull it left and the PropBot side takes over.
- * Phones and screen readers get the same content as a plain table.
+ * Before and after as one sheet. Scrolling moves the divider: the "without" side shrinks and the PropBot side
+ * takes over, row by row. Phones and screen readers get the same content as a plain table.
  */
 export const Compare: React.FC = () => {
-  const [split, setSplit] = useState(50);
+  const sheet = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  useLayoutEffect(() => {
+    const el = sheet.current;
+    if (!el) return;
+    if (reduced) {
+      el.style.setProperty('--split-n', '0.3');
+      return;
+    }
+    const ctx = gsap.context(() => {
+      gsap.fromTo(el, { '--split-n': 0.72 }, { '--split-n': 0.34, ease: 'none', scrollTrigger: { trigger: el, start: 'top 75%', end: 'bottom 45%', scrub: 0.6 } });
+      gsap.fromTo(el.querySelectorAll('.cmp-after'), { '--glow': 0 }, { '--glow': 1, stagger: 0.12, ease: 'none', scrollTrigger: { trigger: el, start: 'top 65%', end: 'bottom 50%', scrub: 0.6 } });
+    }, el);
+    return () => ctx.revert();
+  }, [reduced]);
   return (
     <section id="compare" className={`${sectionPad} bg-surface`} aria-labelledby="compare-title">
       <div className={container}>
-        <SectionHead id="compare-title" n="04" label="Before / after" title="The same enquiry, two outcomes" lead="What changes on the day you switch PropBot on." center />
+        <SectionHead id="compare-title" title="The same enquiry, two outcomes" lead="What changes on the day you switch PropBot on." center />
 
         {/* the interactive sheet: its rows are decorative for assistive tech, the table below carries the content */}
-        <div className="s-crop cmp relative mt-10 hidden bg-bg md:block" data-cursor="Drag" style={{ '--split-n': split / 100 } as React.CSSProperties}>
+        <div className="s-crop cmp relative mt-10 hidden bg-bg md:block" ref={sheet}>
           <div aria-hidden className="cmp-row cmp-head">
             <span />
             <span className="mk-mono text-text-muted">Without PropBot</span>
@@ -49,22 +65,9 @@ export const Compare: React.FC = () => {
             </div>
           ))}
           <span aria-hidden className="cmp-handle">
-            <i />
+            <i>PropBot</i>
           </span>
-          <input
-            type="range"
-            min={22}
-            max={78}
-            value={split}
-            aria-label="Divider between without and with PropBot"
-            aria-valuetext={`${100 - split}% with PropBot`}
-            onChange={e => setSplit(Number(e.target.value))}
-            className="cmp-range"
-          />
         </div>
-        <p aria-hidden className="dim mt-4 hidden md:flex">
-          Drag the divider
-        </p>
 
         <div className="mt-10 overflow-x-auto md:sr-only">
           <table className="w-full border-collapse text-left text-sm">
@@ -136,7 +139,7 @@ export const RoiCalculator: React.FC = () => {
     <section id="roi" className={`${sectionPad} relative overflow-clip`} aria-labelledby="roi-title">
       <div aria-hidden className="aurora pointer-events-none absolute inset-0 opacity-60" />
       <div className={`${container} relative`}>
-        <SectionHead id="roi-title" n="11" label="The sum" title="What are slow replies costing you?" lead="Move the sliders to match your agency. The sum is simple, and you can check it yourself." />
+        <SectionHead id="roi-title" title="What are slow replies costing you?" lead="Move the sliders to match your agency. The sum is simple, and you can check it yourself." />
 
         <div className="mt-10 grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
           <div className="s-crop space-y-6 bg-surface p-6">

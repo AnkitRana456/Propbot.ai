@@ -7,6 +7,7 @@ import { LeadsKanbanBoard } from '../components/crm/LeadsKanbanBoard.js';
 import { CrmReportsDrawer } from '../components/crm/CrmReportsDrawer.js';
 import { LeadDetailDrawer } from '../components/leads/LeadDetailDrawer.js';
 import { Button } from '../components/ui/Button.js';
+import { SubNav, SUBNAV } from '../components/layout/SubNav.js';
 
 export const LeadsPage: React.FC = () => {
   const [view, setView] = useState<'table' | 'kanban'>('table');
@@ -15,6 +16,7 @@ export const LeadsPage: React.FC = () => {
 
   return (
     <div>
+      <SubNav label="Leads pages" items={SUBNAV.leads} />
       <PageHeader
         title="Leads"
         description="Every enquiry from your chatbot, WhatsApp and forms. Double-click a cell to edit it, click a row for details."

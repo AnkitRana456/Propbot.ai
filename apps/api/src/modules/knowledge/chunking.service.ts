@@ -15,7 +15,8 @@ export class ChunkingService {
    * 1 token ≈ 4 characters or 0.75 words in English
    */
   estimateTokens(text: string): number {
-    return Math.ceil(text.trim().split(/\s+/).filter(Boolean).length * 1.33);
+    // Word count undercounts scripts without spaces (Chinese, Japanese) and long Indic words: take the larger estimate
+    return Math.max(Math.ceil(text.trim().split(/\s+/).filter(Boolean).length * 1.33), Math.ceil(text.length / 4));
   }
 
   /**
@@ -58,11 +59,19 @@ export class ChunkingService {
     const chunks: RawChunk[] = [];
 
     let currentSectionHeader = options.sourceTitle || 'General';
+    let currentPage: number | undefined;
+    let chunkPage: number | undefined;
     let currentChunkTokens = 0;
     let currentChunkSentences: string[] = [];
 
     for (const paragraph of paragraphs) {
       // Check if paragraph is a markdown header
+      const pageMatch = paragraph.match(/^--- Page (\d+) ---$/m);
+      if (pageMatch) {
+        currentPage = Number(pageMatch[1]);
+        if (currentChunkSentences.length === 0) chunkPage = currentPage;
+        if (paragraph.trim() === pageMatch[0]) continue;
+      }
       const headerMatch = paragraph.match(/^(#{1,6})\s+(.+)$/m);
       if (headerMatch && headerMatch[2]) {
         currentSectionHeader = headerMatch[2].trim();
@@ -70,7 +79,9 @@ export class ChunkingService {
 
       // Split paragraph into sentences
       const sentences = paragraph
-        .split(/(?<=[.?!])\s+(?=[A-Z0-9])/)
+        .replace(/^--- Page \d+ ---$/gm, '')
+        // Latin, Devanagari danda, Arabic and CJK sentence ends
+        .split(/(?<=[.?!।॥؟。！？])\s*(?=[\p{Lu}\p{N}]|[^\p{L}\p{N}\s]|[\u0900-\u0DFF\u0600-\u06FF\u3040-\u9FFF])|(?<=[.?!])\s+(?=[A-Z0-9])/u)
         .map(s => s.trim())
         .filter(Boolean);
 
@@ -86,8 +97,10 @@ export class ChunkingService {
               sectionHeader: currentSectionHeader,
               sourceTitle: options.sourceTitle,
               tokenCount: this.estimateTokens(chunkContent),
+              ...(chunkPage !== undefined ? { pageNumber: chunkPage } : {}),
             },
           });
+          chunkPage = currentPage;
 
           // Compute overlap sentences
           const overlapSentences: string[] = [];
@@ -121,6 +134,7 @@ export class ChunkingService {
           sectionHeader: currentSectionHeader,
           sourceTitle: options.sourceTitle,
           tokenCount: this.estimateTokens(finalContent),
+          ...(chunkPage !== undefined ? { pageNumber: chunkPage } : {}),
         },
       });
     }

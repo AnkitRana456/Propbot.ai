@@ -99,7 +99,7 @@ async function triggerSocialAiReply(params: {
   userMessage: string;
 }): Promise<void> {
   const { companyId, chatbotId, conversationId, channel, senderId: _senderId, userMessage } = params;
-  const history = await loadConversationHistory(conversationId, userMessage);
+  const history = await loadConversationHistory(conversationId, userMessage, 12, companyId);
   const ragResponse = await retrievalService.query(companyId, chatbotId, { query: userMessage }, {
     history,
     agentInstructions: `LEAD CAPTURE (Messenger/Instagram channel):

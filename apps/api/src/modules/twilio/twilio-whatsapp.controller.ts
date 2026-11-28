@@ -1,9 +1,11 @@
 import type { Request, Response, NextFunction } from 'express';
-import { desc } from 'drizzle-orm';
+import { and, desc, eq, ne } from 'drizzle-orm';
 import { db } from '../../db/index.js';
-import { whatsappConfigs } from '../../db/schema/index.js';
+import { conversations, messages, whatsappConfigs } from '../../db/schema/index.js';
 import { retrievalService } from '../ai/retrieval.service.js';
 import { leadsService } from '../leads/leads.service.js';
+import { loadConversationHistory } from '../agents/agent-chat.js';
+import { billingService } from '../billing/billing.service.js';
 
 /**
  * Handles inbound WhatsApp messages from Twilio Sandbox.
@@ -55,6 +57,13 @@ export class TwilioWhatsAppController {
         return;
       }
 
+      // Save the chat (lead, conversation, message) so the bot remembers it on the next message and next visit
+      const conversationId = !targetChatbotId ? undefined : await this.recordInbound(targetCompanyId, targetChatbotId, fromPhone, profileName, body).catch(e => {
+        console.warn('[Twilio] could not store the conversation', e?.message);
+        return undefined;
+      });
+      const history = conversationId ? await loadConversationHistory(conversationId, body, 12, targetCompanyId).catch(() => []) : [];
+
       // Query RAG chatbot for a reply
       let replyText =
         'Namaste! Thank you for reaching out. Our property advisor will connect with you shortly.';
@@ -67,6 +76,7 @@ export class TwilioWhatsAppController {
             targetChatbotId,
             { query: body, topK: 4, similarityThreshold: 0.65, streaming: false },
             {
+              history,
               agentInstructions: `This is a WhatsApp conversation — keep replies to 2-3 sentences maximum. No bullet points, no long lists. Answer only what was asked.${profileName ? ` The visitor's name is ${profileName}.` : ''} Only use facts from the knowledge base; if unavailable, offer to connect with a property consultant.`,
             },
           );
@@ -80,13 +90,12 @@ export class TwilioWhatsAppController {
         }
       }
 
-      // Capture lead in CRM (fire-and-forget — don't block the reply)
-      leadsService.captureOrUpdateLead(targetCompanyId, {
-        phone: `+${fromPhone}`,
-        name: profileName?.trim() || 'WhatsApp Visitor',
-        source: 'whatsapp',
-        preserveName: true,
-      }).catch(e => console.warn('[Twilio] lead capture failed', e?.message));
+      if (conversationId) {
+        await db
+          .insert(messages)
+          .values({ companyId: targetCompanyId, conversationId, senderType: 'bot', content: replyText, metadata: { channel: 'whatsapp', provider: 'twilio' } })
+          .catch(e => console.warn('[Twilio] could not store the reply', e?.message));
+      }
 
       // TwiML response — Twilio automatically sends this as a WhatsApp reply
       const twiml = `<?xml version="1.0" encoding="UTF-8"?><Response><Message>${escapeXml(replyText)}</Message></Response>`;
@@ -94,6 +103,39 @@ export class TwilioWhatsAppController {
     } catch (err) {
       next(err);
     }
+  }
+
+  /** Captures the lead, reuses the contact's open WhatsApp conversation (or starts one) and stores the message. */
+  private async recordInbound(companyId: string, chatbotId: string, fromPhone: string, profileName: string, body: string): Promise<string | undefined> {
+    const { lead } = await leadsService.captureOrUpdateLead(companyId, {
+      chatbotId,
+      phone: `+${fromPhone}`,
+      name: profileName?.trim() || 'WhatsApp Visitor',
+      source: 'whatsapp',
+      preserveName: true,
+    });
+    const [open] = await db
+      .select({ id: conversations.id })
+      .from(conversations)
+      .where(and(eq(conversations.companyId, companyId), eq(conversations.channel, 'whatsapp'), eq(conversations.contactId, lead.contactId), ne(conversations.status, 'closed')))
+      .orderBy(desc(conversations.updatedAt))
+      .limit(1);
+    let conversationId = open?.id;
+    if (!conversationId) {
+      // Over the plan's monthly conversation limit the visitor still gets a reply, just without stored memory
+      const withinQuota = await billingService.assertConversationQuota(companyId).then(() => true, () => false);
+      if (!withinQuota) return undefined;
+      const [created] = await db
+        .insert(conversations)
+        .values({ companyId, chatbotId, contactId: lead.contactId, leadId: lead.id, channel: 'whatsapp', status: 'bot', metadata: { provider: 'twilio' } })
+        .returning({ id: conversations.id });
+      conversationId = created?.id;
+    } else {
+      await db.update(conversations).set({ updatedAt: new Date() }).where(eq(conversations.id, conversationId));
+    }
+    if (!conversationId) return undefined;
+    await db.insert(messages).values({ companyId, conversationId, senderType: 'visitor', senderId: fromPhone, content: body, metadata: { channel: 'whatsapp', provider: 'twilio' } });
+    return conversationId;
   }
 }
 

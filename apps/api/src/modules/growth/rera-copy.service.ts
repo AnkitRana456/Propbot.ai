@@ -2,7 +2,14 @@ import { eq, and } from 'drizzle-orm';
 import { db } from '../../db/index.js';
 import { projects } from '../../db/schema/index.js';
 import type { GenerateReraCopyRequest } from '@propbot/shared';
-import { generateText } from '../ai/llm.js';
+import { modelRouter, TaskTier } from '../ai/router.js';
+
+/** JSON completion through the provider router. Throws when no provider answered, so callers use their template fallback. */
+async function generateText(p: { systemPrompt: string; userMessage: string; maxTokens: number; temperature: number; json: true }, companyId: string) {
+  const res = await modelRouter.executeCompletion({ ...p, tier: TaskTier.FAST, companyId, chatbotId: '', promptName: 'rera_copy', trace: { purpose: 'tool' } });
+  if (res.provider === 'fallback_offline') throw new Error('AI provider unavailable');
+  return { text: (/\{[\s\S]*\}/.exec(res.text) ?? [res.text])[0]! };
+}
 import { pino } from 'pino';
 
 const logger = pino({ name: 'rera-copy', level: process.env.LOG_LEVEL ?? 'info' });
@@ -40,7 +47,7 @@ export class ReraCopyService {
       }
 
       // Deep AI compliance check via Gemini
-      const aiCheck = await this.geminiComplianceCheck(params.userDraftBody, params.reraNumber).catch(() => null);
+      const aiCheck = await this.geminiComplianceCheck(params.userDraftBody, params.reraNumber, companyId).catch(() => null);
       const aiViolations = aiCheck?.violations ?? [];
 
       const allViolations = [...new Set([...regexViolations, ...aiViolations])];
@@ -76,7 +83,7 @@ export class ReraCopyService {
 
     // Generate copy via Gemini
     const aiCopy = await this.geminiGenerateCopy({
-      projectName, location, builderName, reraNumber, usps, audience, platform,
+      projectName, location, builderName, reraNumber, usps, audience, platform, companyId,
       userDraftHeadline: params.userDraftHeadline,
     }).catch(() => null);
 
@@ -100,7 +107,7 @@ export class ReraCopyService {
 
   private async geminiGenerateCopy(p: {
     projectName: string; location: string; builderName: string; reraNumber: string;
-    usps: string; audience: string; platform: string; userDraftHeadline?: string;
+    usps: string; audience: string; platform: string; userDraftHeadline?: string; companyId: string;
   }): Promise<{ headline: string; body: string; callToAction: string }> {
     const platformGuide: Record<string, string> = {
       whatsapp: 'WhatsApp message (casual, 50-80 words, conversational Hindi-English mix ok)',
@@ -123,7 +130,7 @@ Return JSON: {"headline": "...", "body": "...", "callToAction": "..."}`,
       json: true,
       maxTokens: 500,
       temperature: 0.7,
-    });
+    }, p.companyId);
 
     const parsed = JSON.parse(result.text) as { headline?: string; body?: string; callToAction?: string };
     if (!parsed.body) throw new Error('Invalid AI response');
@@ -134,7 +141,7 @@ Return JSON: {"headline": "...", "body": "...", "callToAction": "..."}`,
     };
   }
 
-  private async geminiComplianceCheck(draftText: string, reraNumber: string): Promise<{ violations: string[] }> {
+  private async geminiComplianceCheck(draftText: string, reraNumber: string, companyId: string): Promise<{ violations: string[] }> {
     const result = await generateText({
       systemPrompt: `You are a RERA (Real Estate Regulatory Authority) compliance expert for India.
 Analyze marketing copy for violations of RERA 2016 guidelines.
@@ -158,7 +165,7 @@ Return only JSON with an array of violation strings (empty array if compliant).`
       json: true,
       maxTokens: 400,
       temperature: 0.1,
-    });
+    }, companyId);
 
     try {
       const parsed = JSON.parse(result.text) as { violations?: string[] };

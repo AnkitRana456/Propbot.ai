@@ -63,17 +63,13 @@ html.lenis, html.lenis body { height: auto; }
 .cmp-before, .cmp-after { display: flex; align-items: center; gap: 0.6rem; height: 100%; min-height: 3.75rem; }
 .cmp-before { color: var(--text-muted); filter: grayscale(1); opacity: 0.75; }
 .cmp-before svg { animation: mkSpin 9s linear infinite; }
-.cmp-after { color: var(--text); font-weight: 500; background: rgb(var(--accent-rgb) / 0.07); }
+.cmp-after { color: var(--text); font-weight: 500; background: rgb(var(--accent-rgb) / calc(0.04 + var(--glow, 1) * 0.08)); transition: background .3s; }
 .cmp-after svg { animation: cmpPop 2.8s var(--mk-ease) calc(var(--i) * 0.25s) infinite; }
 @keyframes cmpPop { 0%, 70%, 100% { transform: scale(1); } 80% { transform: scale(1.5); } }
 @keyframes mkSpin { to { transform: rotate(360deg); } }
 .cmp-handle { position: absolute; top: 0; bottom: 0; left: calc(var(--label) + (100% - var(--label)) * var(--split-n, 0.5)); width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; }
-.cmp-handle i { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; border-radius: 50%; background: var(--accent); box-shadow: 0 6px 18px rgb(0 0 0 / 0.4); }
-.cmp-handle i::before, .cmp-handle i::after { content: ""; position: absolute; top: 50%; width: 7px; height: 7px; border: solid var(--on-accent); border-width: 0 0 2px 2px; }
-.cmp-handle i::before { left: 9px; transform: translateY(-50%) rotate(45deg); }
-.cmp-handle i::after { right: 9px; transform: translateY(-50%) rotate(-135deg); }
-.cmp-range { position: absolute; top: 0; bottom: 0; left: var(--label); width: calc(100% - var(--label)); height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
-.cmp:has(.cmp-range:focus-visible) .cmp-handle i { outline: 3px solid var(--text); outline-offset: 3px; }
+.cmp-handle i { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 4px 10px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; box-shadow: 0 6px 18px rgb(var(--accent-rgb) / 0.35); }
+.cmp-handle { box-shadow: 0 0 18px rgb(var(--accent-rgb) / 0.5); }
 
 /* ───────── ROI buildings ───────── */
 .roi-bars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; text-align: center; }

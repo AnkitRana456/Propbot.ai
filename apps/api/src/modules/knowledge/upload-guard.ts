@@ -36,6 +36,9 @@ const ALLOWED: Record<string, string[]> = {
   '.md': ['text/markdown', 'text/plain', 'text/x-markdown'],
   '.csv': ['text/csv', 'application/csv', 'application/vnd.ms-excel', 'text/plain'],
   '.json': ['application/json', 'text/json', 'text/plain'],
+  '.xlsx': ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+  '.html': ['text/html'],
+  '.htm': ['text/html'],
 };
 
 /** Patterns that should never appear in a knowledge document. */
@@ -117,14 +120,20 @@ export function validateUpload(input: { fileName: string; mimeType?: string; buf
     return;
   }
 
-  if (ext === '.docx') {
+  if (ext === '.docx' || ext === '.xlsx') {
     if (!startsWith(buffer, [0x50, 0x4b, 0x03, 0x04])) {
-      throw new UploadRejectedError('CONTENT_MISMATCH', 'File content is not a valid DOCX.', 415);
+      throw new UploadRejectedError('CONTENT_MISMATCH', `File content is not a valid ${ext.slice(1).toUpperCase()}.`, 415);
     }
     // Zip entry names are stored uncompressed: a macro project is visible without unzipping
     if (buffer.includes('vbaProject.bin')) {
       throw new UploadRejectedError('MALICIOUS_CONTENT', 'Rejected: document contains macros.', 422);
     }
+    return;
+  }
+
+  if (ext === '.html' || ext === '.htm') {
+    // Scripts in a web page are expected; the parser strips all markup and only text is stored
+    if (buffer.includes(0x00)) throw new UploadRejectedError('CONTENT_MISMATCH', 'File is not an HTML text file.', 415);
     return;
   }
 

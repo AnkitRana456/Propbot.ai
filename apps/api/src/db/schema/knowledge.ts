@@ -55,6 +55,8 @@ export const knowledgeSources = pgTable(
       .default(sql`'{}'::jsonb`),
     chunkCount: integer('chunk_count').notNull().default(0),
     byteSize: integer('byte_size').notNull().default(0),
+    /** sha256 of the extracted text: stops the same document being added twice to one chatbot. */
+    contentHash: varchar('content_hash', { length: 64 }),
     lastTrainedAt: timestamp('last_trained_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -77,6 +79,8 @@ export const knowledgeChunks = pgTable(
       .references(() => knowledgeSources.id, { onDelete: 'cascade' }),
     content: text('content').notNull(),
     embedding: vector('embedding'),
+    /** provider:model:dimension that produced `embedding`. Vectors are only compared within one tag. */
+    embeddingModel: varchar('embedding_model', { length: 120 }),
     tsv: tsvector('tsv'),
     metadata: jsonb('metadata')
       .notNull()

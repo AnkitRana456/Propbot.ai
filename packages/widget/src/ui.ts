@@ -768,6 +768,53 @@ export class ChatWidgetUi {
     window.speechSynthesis.speak(utt);
   }
 
+  /**
+   * A random id kept in this browser (per chatbot), so a returning visitor continues the same conversation
+   * and the bot remembers what was said before. Storage can be blocked (private mode): then each visit is new.
+   */
+  private getVisitorId(): string | undefined {
+    const key = `propbot_visitor_${this.config.publicKey}`;
+    try {
+      let id = window.localStorage.getItem(key);
+      if (!id || !/^[A-Za-z0-9_-]{8,64}$/.test(id)) {
+        const bytes = new Uint8Array(12);
+        crypto.getRandomValues(bytes);
+        id = `vis_${Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')}`;
+        window.localStorage.setItem(key, id);
+      }
+      return id;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Shows the earlier messages of a resumed conversation. Returns how many were shown. */
+  private async restoreHistory(): Promise<number> {
+    try {
+      const res = await fetch(`${this.config.apiUrl}/public/history?conversationId=${encodeURIComponent(this.conversationId ?? '')}`, {
+        headers: { Authorization: `Bearer ${this.sessionToken}` },
+      });
+      if (!res.ok) return 0;
+      const data = await res.json();
+      const rows = (data?.data?.messages ?? []) as Array<{ senderType: string; content: string }>;
+      let shown = 0;
+      for (const m of rows.slice(-40)) {
+        if (!m.content?.trim()) continue;
+        if (m.senderType === 'visitor') {
+          this.addVisitorMessage(m.content);
+          this.visitorMessageCount++;
+          shown++;
+        } else if (m.senderType === 'bot' || m.senderType === 'agent' || m.senderType === 'user') {
+          this.addBotMessage(m.content);
+          shown++;
+        }
+      }
+      return shown;
+    } catch {
+      return 0;
+    }
+  }
+
   async initSession(): Promise<void> {
     if (this.sessionToken) return;
 
@@ -777,6 +824,7 @@ export class ChatWidgetUi {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           publicKey: this.config.publicKey,
+          visitorId: this.getVisitorId(),
           pageUrl: window.location.href,
           referrer: document.referrer,
           utmParams: captureUtmParams(),
@@ -792,6 +840,9 @@ export class ChatWidgetUi {
       this.conversationId = data.data.conversationId;
       this.tracking = data.data.config?.tracking as WidgetTrackingConfig | undefined;
       this.chatbotId = data.data.chatbotId as string | undefined;
+
+      // Returning visitor: show the earlier conversation instead of a fresh greeting
+      if (!data.data.isNewSession && (await this.restoreHistory()) > 0) return;
 
       // 1. Initial Greeting
       this.addBotMessage(this.config.greetingMessage);

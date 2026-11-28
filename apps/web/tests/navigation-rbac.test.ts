@@ -9,20 +9,29 @@ describe('Navigation & RBAC Filtering', () => {
     const labels = NAVIGATION_ITEMS.map(i => i.label);
     expect(labels).toContain('Overview');
     expect(labels).toContain('Chatbots');
-    expect(labels).toContain('WhatsApp Bot');
+    expect(labels).toContain('Channels');
     expect(labels).toContain('Leads');
-    expect(labels).toContain('Clients');
     expect(labels).toContain('Properties');
     expect(labels).toContain('Appointments');
     expect(labels).toContain('Approvals');
     expect(labels).toContain('Analytics');
-    expect(labels).toContain('Workflows');
+    expect(labels).toContain('Flows');
     expect(labels).toContain('Campaigns');
-    expect(labels).toContain('Webhook Logs');
     expect(labels).toContain('Users');
     expect(labels).toContain('Subscription');
     expect(labels).toContain('Settings');
     expect(labels).toContain('Help & Support');
+  });
+
+  it('keeps every page that left the sidebar reachable as a tab of its parent entry', () => {
+    const also = (label: string) => NAVIGATION_ITEMS.find(i => i.label === label)?.also ?? [];
+    expect(also('Leads')).toEqual(expect.arrayContaining(['/clients', '/boards']));
+    expect(also('Analytics')).toContain('/dashboards');
+    expect(also('Channels')).toContain('/channels');
+    expect(also('AI Agents')).toEqual(expect.arrayContaining(['/tools', '/forms']));
+    expect(also('Flows')).toEqual(expect.arrayContaining(['/executions', '/workflows']));
+    expect(also('Settings')).toContain('/webhook-logs');
+    expect(NAVIGATION_ITEMS.length).toBeLessThanOrEqual(23);
   });
 
   it('allows company_admin to see all navigation items', () => {
@@ -41,14 +50,13 @@ describe('Navigation & RBAC Filtering', () => {
 
     expect(labels).toContain('Overview');
     expect(labels).toContain('Chatbots');
-    expect(labels).toContain('WhatsApp Bot');
+    expect(labels).toContain('Channels');
     expect(labels).toContain('Leads');
-    expect(labels).toContain('Clients');
     expect(labels).toContain('Properties');
     expect(labels).toContain('Appointments');
     expect(labels).toContain('Approvals');
     expect(labels).toContain('Analytics');
-    expect(labels).toContain('Workflows');
+    expect(labels).toContain('Flows');
     expect(labels).toContain('Campaigns');
     expect(labels).toContain('Help & Support');
 
@@ -64,14 +72,13 @@ describe('Navigation & RBAC Filtering', () => {
 
     expect(labels).toContain('Overview');
     expect(labels).toContain('Leads');
-    expect(labels).toContain('Clients');
     expect(labels).toContain('Properties');
     expect(labels).toContain('Appointments');
     expect(labels).toContain('Help & Support');
 
     expect(labels).not.toContain('Approvals');
     expect(labels).not.toContain('Chatbots');
-    expect(labels).not.toContain('WhatsApp Bot');
+    expect(labels).not.toContain('Channels');
     expect(labels).not.toContain('Analytics');
     expect(labels).not.toContain('Users');
     expect(labels).not.toContain('Subscription');
@@ -93,6 +100,6 @@ describe('Navigation & RBAC Filtering', () => {
     expect(labels).not.toContain('Subscription');
     expect(labels).not.toContain('Settings');
     expect(labels).not.toContain('Chatbots');
-    expect(labels).not.toContain('WhatsApp Bot');
+    expect(labels).not.toContain('Channels');
   });
 });

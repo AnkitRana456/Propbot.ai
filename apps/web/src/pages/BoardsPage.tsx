@@ -15,6 +15,7 @@ import {
 import { Badge } from '../components/ui/Badge.js';
 import { EmptyState } from '../components/common/EmptyState.js';
 import { Skeleton } from '../components/common/Skeleton.js';
+import { SubNav, SUBNAV } from '../components/layout/SubNav.js';
 
 const inputCls = 'rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-800 dark:text-white';
 const errMsg = (e: unknown, f: string) => (e instanceof Error ? e.message : f);
@@ -129,6 +130,7 @@ export const BoardsPage: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-12">
+      <SubNav label="Leads pages" items={SUBNAV.leads} />
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div><h1 className="font-serif text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Boards</h1><p className="mt-1 text-xs text-slate-500 sm:text-sm">Track follow-ups, documentation and loan processing as simple boards. Drag a card to move it.</p></div>

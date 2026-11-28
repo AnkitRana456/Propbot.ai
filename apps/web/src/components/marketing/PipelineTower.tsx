@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState, useEffect } from 'react';
-import { MousePointerClick, Pause, PartyPopper, Play, RotateCcw, RotateCw } from 'lucide-react';
+import { Pause, PartyPopper, Play, RotateCcw, RotateCw } from 'lucide-react';
 import { Box, Scene3D, Tree, WindowGrid, prng, staticStates } from './Models3D.js';
 import { useEmojiBurst } from './EmojiBurst.js';
 import { useSpin } from './use-spin.js';
@@ -164,15 +164,14 @@ export const PipelineTower: React.FC = () => {
       <div
         ref={view}
         role="img"
-        aria-label="A 3D apartment tower. Its windows light up as buyers move from enquiry to qualified, site visit and booked. Drag to turn it, or click a window to book it."
+        aria-label="A 3D apartment tower. Its windows light up as buyers move from enquiry to qualified, site visit and booked. Hover or scroll to turn it, or click a window to book it."
         tabIndex={0}
         onKeyDown={e => {
           if (e.key === 'ArrowLeft') rotate(-12);
           if (e.key === 'ArrowRight') rotate(12);
         }}
-        data-cursor="Drag"
         {...bind(onTap)}
-        className="relative cursor-grab rounded-3xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent active:cursor-grabbing"
+        className="relative cursor-default select-none rounded-3xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         <div aria-hidden className="tower-glow pointer-events-none absolute inset-x-0 bottom-0 h-3/4" />
 
@@ -198,10 +197,13 @@ export const PipelineTower: React.FC = () => {
           )}
         </Scene3D>
 
-        <span className="pointer-events-none absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-surface/90 px-2.5 py-1 text-[11px] font-semibold text-text-muted shadow-sm">
-          <MousePointerClick aria-hidden className="h-3.5 w-3.5 text-accent" />
-          Click a window to book it
-        </span>
+        <div className="pointer-events-none absolute right-3 top-3 flex items-center gap-2 rounded-full border border-border/80 bg-surface/90 px-3 py-1.5 text-[11px] font-medium text-text shadow-sm backdrop-blur-md">
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-75" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
+          </span>
+          <span>Hover &amp; scroll to rotate · Click to book</span>
+        </div>
 
         <ul aria-hidden className="pointer-events-none absolute left-2 top-3 hidden w-60 flex-col gap-2 md:flex">
           {events.map(ev => (

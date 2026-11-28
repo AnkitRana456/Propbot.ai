@@ -23,6 +23,9 @@ for (const p of possibleEnvPaths) {
   }
 }
 
+/** `.env` files often carry `KEY=` with nothing after it: treat that as "not set". */
+const emptyAsUndefined = <T extends z.ZodTypeAny>(schema: T) => z.preprocess(v => (v === '' ? undefined : v), schema);
+
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.string().transform(v => parseInt(v, 10)).default('3000'),
@@ -47,8 +50,24 @@ export const envSchema = z.object({
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().optional(),
   GEMINI_EMBEDDING_MODEL: z.string().optional(),
-  LLM_PROVIDER: z.enum(['gemini', 'openai', 'anthropic']).optional(),
+  OPENAI_MODEL: z.string().optional(),
+  /** Legacy name for AI_DEFAULT_PROVIDER. */
+  LLM_PROVIDER: emptyAsUndefined(z.enum(['gemini', 'openai', 'anthropic']).optional()),
+  /** Which provider answers by default. Unset = the first one that has a key (gemini, openai, anthropic). */
+  AI_DEFAULT_PROVIDER: emptyAsUndefined(z.enum(['gemini', 'openai', 'anthropic']).optional()),
+  /** Model for the default provider. Unset = that provider's own *_MODEL variable or built-in default. */
+  AI_DEFAULT_MODEL: z.string().optional(),
+  /** Provider tried when the primary is rate limited, times out or returns 5xx. 'none' disables fallback. */
+  AI_FALLBACK_PROVIDER: emptyAsUndefined(z.enum(['gemini', 'openai', 'anthropic', 'none']).optional()),
+  AI_FALLBACK_MODEL: z.string().optional(),
+  AI_TIMEOUT_MS: z.string().regex(/^\d*$/, 'AI_TIMEOUT_MS must be a number of milliseconds').optional(),
+  AI_HISTORY_TOKEN_BUDGET: z.string().regex(/^\d*$/, 'AI_HISTORY_TOKEN_BUDGET must be a number').optional(),
+  /** Embeddings are configured separately from chat (Anthropic has none). */
+  EMBEDDING_PROVIDER: emptyAsUndefined(z.enum(['gemini', 'openai', 'local']).optional()),
+  EMBEDDING_MODEL: z.string().optional(),
+  EMBEDDING_DIMENSION: z.string().regex(/^\d*$/, 'EMBEDDING_DIMENSION must be a number').optional(),
   EMBEDDING_API_KEY: z.string().optional(),
+  ELEVENLABS_LLM_SECRET: z.string().optional(),
   ALLOW_OFFLINE_MOCK: z.string().optional(),
   MOCK_PROVIDERS: z.string().optional(),
 
@@ -119,6 +138,11 @@ export function productionProblems(raw: Record<string, unknown>, env: ValidatedE
   if (!origins.length || origins.includes('*')) problems.push('CORS_ORIGIN must list your web addresses (no "*").');
   if (truthy(raw.ALLOW_OFFLINE_MOCK) || truthy(raw.MOCK_PROVIDERS)) problems.push('ALLOW_OFFLINE_MOCK and MOCK_PROVIDERS must be off.');
   if (truthy(raw.ALLOW_UNSIGNED_WHATSAPP_WEBHOOKS)) problems.push('ALLOW_UNSIGNED_WHATSAPP_WEBHOOKS must be off.');
+  for (const [name, provider] of [['AI_DEFAULT_PROVIDER', env.AI_DEFAULT_PROVIDER], ['AI_FALLBACK_PROVIDER', env.AI_FALLBACK_PROVIDER]] as const) {
+    const needed = provider && provider !== 'none' ? `${provider.toUpperCase()}_API_KEY` : null;
+    if (needed && !raw[needed]) problems.push(`${name}=${provider} needs ${needed} to be set.`);
+  }
+  if (raw.ELEVENLABS_CHATBOT_ID && !env.ELEVENLABS_LLM_SECRET) problems.push('ELEVENLABS_LLM_SECRET is required when the ElevenLabs voice endpoint is enabled (ELEVENLABS_CHATBOT_ID is set).');
   return problems;
 }
 
@@ -128,6 +152,7 @@ export function productionWarnings(raw: Record<string, unknown>, env: ValidatedE
   if (!env.API_URL.startsWith('https://') || !env.WEB_URL.startsWith('https://')) warnings.push('API_URL and WEB_URL should use https.');
   if (truthy(raw.ALLOW_SIMULATED_PROVIDERS)) warnings.push('ALLOW_SIMULATED_PROVIDERS is on: messages, calls and calendar events may be simulated instead of sent.');
   if (!raw.SMTP_HOST) warnings.push('SMTP_HOST is not set, so e-mail notifications and replies cannot be sent.');
+  if (!raw.GEMINI_API_KEY && !raw.OPENAI_API_KEY && !raw.ANTHROPIC_API_KEY) warnings.push('No AI key is set (GEMINI_API_KEY, OPENAI_API_KEY or ANTHROPIC_API_KEY): the chatbot cannot answer.');
   return warnings;
 }
 
@@ -138,13 +163,20 @@ export function getMaskedConfigSummary(): Record<string, string> {
   return {
     database: process.env.DATABASE_URL ? 'Configured' : 'Missing',
     redis: process.env.REDIS_URL ? 'Configured' : 'Default (localhost:6379)',
-    llmProvider: process.env.OPENAI_API_KEY
-      ? `OpenAI (${maskSecret(process.env.OPENAI_API_KEY)})`
-      : process.env.ANTHROPIC_API_KEY
-        ? `Anthropic (${maskSecret(process.env.ANTHROPIC_API_KEY)})`
-        : process.env.GEMINI_API_KEY
-          ? `Gemini (${maskSecret(process.env.GEMINI_API_KEY)})`
-          : 'None (Offline)',
+    llmProviders:
+      (
+        [
+          ['Gemini', process.env.GEMINI_API_KEY],
+          ['OpenAI', process.env.OPENAI_API_KEY],
+          ['Anthropic', process.env.ANTHROPIC_API_KEY],
+        ] as const
+      )
+        .filter(([, key]) => key)
+        .map(([name, key]) => `${name} (${maskSecret(key!)})`)
+        .join(', ') || 'None (Offline)',
+    llmDefault: process.env.AI_DEFAULT_PROVIDER || process.env.LLM_PROVIDER || 'auto (first configured)',
+    llmFallback: process.env.AI_FALLBACK_PROVIDER || 'auto (next configured)',
+    embeddings: process.env.EMBEDDING_PROVIDER || 'auto',
     whatsapp: process.env.META_WHATSAPP_TOKEN
       ? `Configured (${maskSecret(process.env.META_WHATSAPP_TOKEN)})`
       : 'Not Configured',

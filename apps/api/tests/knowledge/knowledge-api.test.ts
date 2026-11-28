@@ -1,17 +1,33 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { createApp } from '../../src/server.js';
 import { signAccessToken } from '../../src/modules/auth/auth.utils.js';
 import { knowledgeService } from '../../src/modules/knowledge/knowledge.service.js';
 import { retrievalService } from '../../src/modules/ai/retrieval.service.js';
+import { testDb } from '../helpers/test-db.js';
+import { createTestCompany } from '../helpers/test-fixtures.js';
+import { chatbots, companies } from '../../src/db/schema/index.js';
 
 describe('Knowledge & RAG API Routes', () => {
   const app = createApp();
 
-  const companyAId = '11111111-1111-1111-1111-111111111111';
-  const companyBId = '22222222-2222-2222-2222-222222222222';
-  const chatbotAId = '33333333-3333-3333-3333-333333333333';
+  const companyAId = 'ae000000-0000-4000-8000-00000000000a';
+  const companyBId = 'ae000000-0000-4000-8000-00000000000b';
+  const chatbotAId = 'ae000000-0000-4000-8000-0000000000c1';
+
+  // The routes check that the chatbot belongs to the caller's company, so the fixed ids must exist
+  beforeAll(async () => {
+    for (const id of [companyAId, companyBId]) {
+      const [exists] = await testDb.select({ id: companies.id }).from(companies).where(eq(companies.id, id));
+      if (!exists) await createTestCompany({ id, slug: `knowledge-api-${id.slice(-4)}` });
+    }
+    await testDb
+      .insert(chatbots)
+      .values({ id: chatbotAId, companyId: companyAId, name: 'Knowledge API Bot', type: 'web', status: 'active', publicKey: 'pb_knowledge_api_ae', config: {} })
+      .onConflictDoNothing();
+  });
 
   const adminTokenCompanyA = signAccessToken({
     sub: '00000000-0000-0000-0000-000000000001',
@@ -31,7 +47,7 @@ describe('Knowledge & RAG API Routes', () => {
     name: 'Agent Company A',
   });
 
-  const _adminTokenCompanyB = signAccessToken({
+  const adminTokenCompanyB = signAccessToken({
     sub: '00000000-0000-0000-0000-000000000003',
     companyId: companyBId,
     role: 'company_admin',
@@ -54,6 +70,16 @@ describe('Knowledge & RAG API Routes', () => {
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
+
+  it('returns 404 when another company targets this chatbot (no cross-tenant read or write)', async () => {
+    const list = await request(app).get(`/api/chatbots/${chatbotAId}/knowledge/sources`).set('Authorization', `Bearer ${adminTokenCompanyB}`);
+    expect(list.status).toBe(404);
+    const write = await request(app)
+      .post(`/api/chatbots/${chatbotAId}/knowledge/sources/text`)
+      .set('Authorization', `Bearer ${adminTokenCompanyB}`)
+      .send({ title: 'x', content: 'y'.repeat(20) });
+    expect(write.status).toBe(404);
+  });
 
   describe('POST /api/chatbots/:id/knowledge/sources/text', () => {
     it('creates a text knowledge source for authorized admin', async () => {

@@ -21,6 +21,7 @@ import { useWhatsappConfig } from '../services/whatsapp.service.js';
 import { Badge } from '../components/ui/Badge.js';
 import { EmptyState } from '../components/common/EmptyState.js';
 import { Skeleton } from '../components/common/Skeleton.js';
+import { SubNav, SUBNAV } from '../components/layout/SubNav.js';
 
 type Tab = 'connections' | 'templates' | 'widgets';
 const inputCls = 'mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-800 dark:text-white';
@@ -246,6 +247,7 @@ export const ChannelsPage: React.FC = () => {
   const tabs: Array<[Tab, string]> = [['connections', 'Channels'], ['templates', 'WhatsApp templates'], ['widgets', 'Website widgets']];
   return (
     <div className="space-y-6 pb-12">
+      <SubNav label="Channels pages" items={SUBNAV.channels} />
       <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card dark:border-slate-800 dark:bg-slate-900">
         <h1 className="font-serif text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Channels</h1>
         <p className="mt-1 text-xs text-slate-500 sm:text-sm">Where buyers reach you, and how you reach them back.</p>

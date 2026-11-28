@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { GEMINI_MODELS } from '../constants/models.js';
+import { AI_MODELS } from '../constants/models.js';
 
 // ------------------------------------------------------------------ Forms
 export const formFieldTypeSchema = z.enum([
@@ -162,7 +162,7 @@ export const agentFlagsSchema = z
   .default({});
 export type AgentFlags = z.infer<typeof agentFlagsSchema>;
 
-const modelIdSchema = z.string().refine(id => GEMINI_MODELS.some(m => m.id === id), 'Unknown model');
+const modelIdSchema = z.string().refine(id => AI_MODELS.some(m => m.id === id), 'Unknown model');
 
 export const agentVersionContentSchema = z.object({
   prompt: agentPromptSchema,

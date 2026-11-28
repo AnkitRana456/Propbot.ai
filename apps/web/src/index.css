@@ -469,3 +469,18 @@ html {
   .page-enter { animation: none; }
   .channel-tile:hover { transform: none; }
 }
+
+/* ─────────────── Dark mode: legacy light-only utilities follow the theme ───────────────
+   Older screens use fixed light classes (bg-white, text-slate-900, border-gray-200…) without a dark: variant, which
+   showed white boxes and dark-on-dark text in dark mode. Map them to the theme tokens, but never override an element
+   that sets its own dark: colour, the public site (.mkt, own palette) or anything marked data-keep-light (device mockups). */
+.dark :is(.bg-white, .bg-gray-50\/50, .bg-slate-50\/50):not([class*='dark:bg-']):not(.mkt *):not([data-keep-light] *) { background-color: var(--surface); }
+.dark :is(.bg-gray-50, .bg-gray-100, .bg-slate-50, .bg-slate-100, .bg-zinc-50, .bg-neutral-50):not([class*='dark:bg-']):not(.mkt *):not([data-keep-light] *) { background-color: var(--surface-2); }
+.dark :is(.hover\:bg-gray-50, .hover\:bg-gray-100, .hover\:bg-slate-50, .hover\:bg-slate-100):not([class*='dark:hover:bg-']):not(.mkt *):hover { background-color: var(--surface-3); }
+.dark :is(.text-black, .text-gray-900, .text-gray-800, .text-gray-700, .text-slate-900, .text-slate-800, .text-slate-700, .text-zinc-900, .text-neutral-900):not([class*='dark:text-']):not(.mkt *):not([data-keep-light] *) { color: rgb(var(--text-rgb)); }
+.dark :is(.text-gray-600, .text-gray-500, .text-slate-600):not([class*='dark:text-']):not(.mkt *):not([data-keep-light] *) { color: var(--text-muted); }
+.dark :is(.border-gray-100, .border-gray-200, .border-gray-300, .border-slate-100, .border-slate-200, .border-slate-300, .divide-gray-100 > *, .divide-gray-200 > *, .divide-slate-100 > *, .divide-slate-200 > *):not([class*='dark:border-']):not(.mkt *):not([data-keep-light] *) { border-color: var(--border); }
+.dark :is(input, textarea, select):is(.bg-white, .bg-gray-50, .bg-slate-50):not([class*='dark:bg-']):not(.mkt *) { color: rgb(var(--text-rgb)); }
+.dark :is(input, textarea)::placeholder { color: var(--text-faint); }
+/* arbitrary-value accent fills (bg-[var(--accent)]) get the same dark-mode text rule as bg-accent */
+.dark .bg-\[var\(--accent\)\]:is(.text-white), .dark .bg-\[var\(--accent\)\] .text-white { color: var(--on-accent); }

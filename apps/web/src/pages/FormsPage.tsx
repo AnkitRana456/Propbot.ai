@@ -5,6 +5,7 @@ import { useDeleteForm, useForms, useSaveForm } from '../services/agents.service
 import { Badge } from '../components/ui/Badge.js';
 import { EmptyState } from '../components/common/EmptyState.js';
 import { Skeleton } from '../components/common/Skeleton.js';
+import { SubNav, SUBNAV } from '../components/layout/SubNav.js';
 
 const FIELD_TYPES: Array<{ id: FormFieldType; label: string }> = [
   { id: 'text', label: 'Short text' },
@@ -161,6 +162,7 @@ export const FormsPage: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-12">
+      <SubNav label="AI agents pages" items={SUBNAV.agents} />
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-serif text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Forms</h1>

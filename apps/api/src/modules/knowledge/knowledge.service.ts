@@ -12,6 +12,7 @@ import type {
   KnowledgeSourceStatus,
   KnowledgeSourceConfig,
 } from '@propbot/shared';
+import crypto from 'node:crypto';
 import { db } from '../../db/index.js';
 import {
   knowledgeSources,
@@ -98,6 +99,7 @@ export class KnowledgeService {
     input: CreateTextSourceInput,
   ): Promise<KnowledgeSourceResponse> {
     const byteSize = Buffer.byteLength(input.content, 'utf-8');
+    const contentHash = await this.assertNotDuplicate(companyId, chatbotId, input.content);
 
     const [created] = await db
       .insert(knowledgeSources)
@@ -108,6 +110,7 @@ export class KnowledgeService {
         type: 'text',
         status: 'queued',
         byteSize,
+        contentHash,
         config: { rawText: input.content },
         updatedAt: new Date(),
       })
@@ -127,6 +130,20 @@ export class KnowledgeService {
     });
 
     return this.getSourceById(companyId, chatbotId, created.id);
+  }
+
+  /** 409 when this chatbot already has a source with exactly the same text (after whitespace normalisation). */
+  private async assertNotDuplicate(companyId: string, chatbotId: string, text: string): Promise<string> {
+    const hash = crypto.createHash('sha256').update(text.replace(/\s+/g, ' ').trim()).digest('hex');
+    const [dup] = await db
+      .select({ title: knowledgeSources.title })
+      .from(knowledgeSources)
+      .where(and(eq(knowledgeSources.companyId, companyId), eq(knowledgeSources.chatbotId, chatbotId), eq(knowledgeSources.contentHash, hash)))
+      .limit(1);
+    if (dup) {
+      throw Object.assign(new Error(`This content is already in the knowledge base as "${dup.title}". Delete or re-train that source instead.`), { statusCode: 409 });
+    }
+    return hash;
   }
 
   async createQaSource(
@@ -227,7 +244,11 @@ export class KnowledgeService {
     mimeType?: string,
   ): Promise<KnowledgeSourceResponse> {
     const rawText = await parserService.parseFileBuffer(buffer, mimeType, fileName);
+    if (!rawText.trim()) {
+      throw Object.assign(new Error('No readable text was found in this file.'), { statusCode: 422 });
+    }
     const byteSize = buffer.length;
+    const contentHash = await this.assertNotDuplicate(companyId, chatbotId, rawText);
 
     const [created] = await db
       .insert(knowledgeSources)
@@ -238,6 +259,7 @@ export class KnowledgeService {
         type: 'file',
         status: 'queued',
         byteSize,
+        contentHash,
         config: {
           originalFileName: fileName,
           mimeType,
@@ -267,11 +289,21 @@ export class KnowledgeService {
     const config = (source.config as KnowledgeSourceConfig) || {};
 
     if (source.type === 'url' && source.sourceUrl) {
-      // Re-crawl
-      await this.createCrawlSource(companyId, chatbotId, {
-        title: source.title,
-        url: source.sourceUrl,
-        config: config.crawlConfig,
+      // Re-crawl into the same source (its old chunks are replaced when the new ones are ready)
+      const url = source.sourceUrl;
+      await db.update(knowledgeSources).set({ status: 'queued', errorMessage: null, updatedAt: new Date() }).where(eq(knowledgeSources.id, source.id));
+      setImmediate(async () => {
+        try {
+          const pages = await crawlerService.crawlUrl(url, config.crawlConfig);
+          const combinedText = pages.map(p => `### Page: ${p.title} (${p.url})\n\n${p.content}`).join('\n\n---\n\n');
+          if (!combinedText) throw new Error('Website crawl returned no readable content or was blocked by robots.txt.');
+          await ingestionQueueService.processIngestionJob({ sourceId: source.id, companyId, chatbotId, sourceTitle: source.title, rawText: combinedText });
+        } catch (err) {
+          await db
+            .update(knowledgeSources)
+            .set({ status: 'failed', errorMessage: err instanceof Error ? err.message : 'Crawl failed', updatedAt: new Date() })
+            .where(eq(knowledgeSources.id, source.id));
+        }
       });
       return this.getSourceById(companyId, chatbotId, sourceId);
     }
@@ -297,8 +329,8 @@ export class KnowledgeService {
 
     // Delete chunks and source
     await db.transaction(async tx => {
-      await tx.delete(knowledgeChunks).where(eq(knowledgeChunks.sourceId, source.id));
-      await tx.delete(knowledgeSources).where(eq(knowledgeSources.id, source.id));
+      await tx.delete(knowledgeChunks).where(and(eq(knowledgeChunks.sourceId, source.id), eq(knowledgeChunks.companyId, companyId)));
+      await tx.delete(knowledgeSources).where(and(eq(knowledgeSources.id, source.id), eq(knowledgeSources.companyId, companyId)));
     });
   }
 

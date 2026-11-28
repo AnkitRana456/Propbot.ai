@@ -113,6 +113,13 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({
         await onSubmitQa(qaTitle.trim(), validPairs);
       }
 
+      // The modal stays mounted between openings: clear what was saved so the next source starts empty
+      setTextTitle('');
+      setTextContent('');
+      setCrawlTitle('');
+      setCrawlUrl('');
+      setQaTitle('');
+      setQaPairs([{ question: '', answer: '' }, { question: '', answer: '' }]);
       onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to add knowledge source');
@@ -227,9 +234,9 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({
                   )
                 }
                 title="Attach document"
-                accept=".pdf,.docx,.txt,.md,.csv,.json"
+                accept=".pdf,.docx,.xlsx,.txt,.md,.csv,.json,.html,.htm"
                 maxBytes={10 * 1024 * 1024}
-                hint="Up to 10 MB · .pdf .docx .txt .md .csv .json"
+                hint="Up to 10 MB · .pdf .docx .xlsx .txt .md .csv .json .html"
                 demo={false}
                 onComplete={() => {
                   setFileTitle('');

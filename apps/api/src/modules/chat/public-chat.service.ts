@@ -207,7 +207,11 @@ export class PublicChatService {
       }
     }
 
-    const visitorId = params.visitorId || `vis_${crypto.randomBytes(12).toString('hex')}`;
+    // The visitor id comes from the browser: accept only the widget's own format, otherwise start fresh
+    const visitorId =
+      typeof params.visitorId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(params.visitorId)
+        ? params.visitorId
+        : `vis_${crypto.randomBytes(12).toString('hex')}`;
 
     // Look for active conversation with this visitorId
     let [conv] = await db
@@ -408,14 +412,12 @@ export class PublicChatService {
         skipGeneration: Boolean(params.onChunk), // streaming generates once, below, instead of twice
       }),
       // Always load history so non-agent chatbots also have conversation memory
-      loadConversationHistory(session.conversationId, params.message),
+      loadConversationHistory(session.conversationId, params.message, 12, session.companyId),
     ]);
 
     // Query RAG Retrieval Service — pass history so the LLM has conversation context
-    const ragOptions = agentTurn?.options ?? { history: convHistory };
-    if (!agentTurn && convHistory.length > 0) {
-      ragOptions.history = convHistory;
-    }
+    // Streaming callers retrieve once here and generate once below (never two model calls for one message)
+    const ragOptions = agentTurn?.options ?? { history: convHistory, skipGeneration: Boolean(params.onChunk) };
     const ragResponse = await retrievalService.query(
       session.companyId,
       session.chatbotId,
@@ -434,59 +436,20 @@ export class PublicChatService {
           const chunk = words.slice(i, i + 3).join(' ') + (i + 3 < words.length ? ' ' : '');
           await params.onChunk(chunk);
         }
-      } else if (agentTurn && ragResponse.systemPrompt) {
-        const result = await modelRouter.executeStream(
-          {
-            tier: TaskTier.STRONG,
-            companyId: session.companyId,
-            chatbotId: session.chatbotId,
-            systemPrompt: ragResponse.systemPrompt,
-            userMessage: params.message,
-            promptName: 'public_chat_agent',
-            model: agentTurn.options.model,
-            temperature: agentTurn.options.temperature,
-            maxTokens: agentTurn.options.maxTokens,
-            history: agentTurn.history,
-            trace: agentTurn.options.trace,
-          },
-          params.onChunk,
-        );
-        reply = result.text;
       } else {
-        const [bot] = await db
-          .select({
-            name: chatbots.name,
-            config: chatbots.config,
-          })
-          .from(chatbots)
-          .where(eq(chatbots.id, session.chatbotId));
-
-        const botConfig = (bot?.config as {
-          appearance?: { botName?: string };
-          behavior?: { tone?: string };
-        } | null) || {};
-        const botName = botConfig.appearance?.botName || bot?.name || 'Property Advisor AI';
-        const tone = botConfig.behavior?.tone || 'luxury';
-
-        const systemPrompt = retrievalService.buildSystemPrompt(
-          botName,
-          tone,
-          ragResponse.citations.map(c => ({
-            content: c.snippet,
-            sourceTitle: c.sourceTitle,
-            sectionHeader: c.sectionHeader,
-          })),
-        );
-
         const result = await modelRouter.executeStream(
           {
             tier: TaskTier.STRONG,
             companyId: session.companyId,
             chatbotId: session.chatbotId,
-            systemPrompt,
+            systemPrompt: ragResponse.systemPrompt ?? '',
             userMessage: params.message,
-            promptName: 'public_chat',
-            history: convHistory,
+            promptName: agentTurn ? 'public_chat_agent' : 'public_chat',
+            model: agentTurn?.options.model,
+            temperature: agentTurn?.options.temperature,
+            maxTokens: agentTurn?.options.maxTokens,
+            history: agentTurn?.history ?? convHistory,
+            trace: agentTurn?.options.trace ?? { conversationId: session.conversationId, channel: 'web', purpose: 'chat' },
           },
           params.onChunk,
         );

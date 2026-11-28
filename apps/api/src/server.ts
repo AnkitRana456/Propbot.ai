@@ -118,7 +118,7 @@ export function createApp(): Express {
   // that third parties must always be able to reach (payment / Meta webhooks, health checks).
   const generalAnon = generalApiRateLimiter.middleware();
   const generalAuthed = tenantApiRateLimiter.middleware();
-  const generalExempt = /^\/(healthz|auth|public|demo-requests|webhooks|subscription\/webhook|status|cron|twilio)(\/|$)/;
+  const generalExempt = /^\/(healthz|auth|public|demo-requests|webhooks|subscription\/webhook|status|cron|twilio|elevenlabs)(\/|$)/;
   app.use('/api', (req: Request, res: Response, next: NextFunction) => {
     if (generalExempt.test(req.path)) {
       next();

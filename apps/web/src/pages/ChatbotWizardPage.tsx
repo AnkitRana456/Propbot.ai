@@ -361,7 +361,7 @@ export const ChatbotWizardPage: React.FC = () => {
                     </span>
                     <span
                       className={`text-[10px] leading-tight ${
-                        isCurrent ? 'text-blue-100' : 'text-slate-400'
+                        isCurrent ? 'opacity-80' : 'text-slate-400'
                       }`}
                     >
                       {s.desc}

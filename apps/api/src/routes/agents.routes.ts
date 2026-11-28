@@ -1,6 +1,7 @@
+import { aiStatus, PROVIDERS } from '../modules/ai/providers.js';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import {
-  GEMINI_MODELS,
+  AI_MODELS,
   DEFAULT_AGENT_MODEL,
   compareAgentSchema,
   createAgentSchema,
@@ -37,7 +38,7 @@ export const agentsRouter: Router = Router();
 agentsRouter.use(authenticate, tenantGuard);
 
 // ---------------------------------------------------------------- model registry
-agentsRouter.get('/models', requirePermission('train_chatbots'), h(async (_req, res) => send(res, { default: DEFAULT_AGENT_MODEL, models: GEMINI_MODELS })));
+agentsRouter.get('/models', requirePermission('train_chatbots'), h(async (_req, res) => send(res, { default: DEFAULT_AGENT_MODEL, models: AI_MODELS.map(m => ({ ...m, configured: PROVIDERS[m.provider].isConfigured() })), status: aiStatus() })));
 
 // ---------------------------------------------------------------- templates / assignment
 agentsRouter.get('/templates', requirePermission('train_chatbots'), h(async (_req, res) => send(res, agentsService.templates())));

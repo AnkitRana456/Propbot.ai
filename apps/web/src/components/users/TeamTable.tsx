@@ -200,7 +200,7 @@ function Pick<T extends string | number>({ value, options, onChange, label, up =
 function Avatar({ m }: { m: Member }) {
   const [bad, setBad] = useState(false);
   if (m.photo && !bad) return <img className="ava" src={m.photo} alt="" loading="lazy" decoding="async" onError={() => setBad(true)} />;
-  return <span className="ava" style={{ background: `hsl(${hue(m.name)} 42% 56%)` }} aria-hidden="true">{initials(m.name)}</span>;
+  return <span className="ava" style={{ background: `hsl(${hue(m.name)} 40% 40%)` }} aria-hidden="true">{initials(m.name)}</span>;
 }
 
 export function TeamTable({ title = 'Team members', members, roles, pageSize = 8, lastLabel = 'Last active', statusLabels, loading, onInvite, onRole, onRemove, confirmRemove, onOpen, className, style }: TeamTableProps) {

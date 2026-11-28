@@ -32,7 +32,7 @@ const FAQS: FaqItem[] = [
   {
     category: 'onboarding',
     q: 'How does WhatsApp Cloud API integration work?',
-    a: 'Open WhatsApp Bot → Configuration. Enter your Meta Permanent Access Token, Phone Number ID, and Webhook Verify Token. In Meta Developer Console, subscribe to "messages" with your PropBot callback URL.',
+    a: 'Open Channels → WhatsApp → Configuration. Enter your Meta Permanent Access Token, Phone Number ID, and Webhook Verify Token. In Meta Developer Console, subscribe to "messages" with your PropBot callback URL.',
   },
   {
     category: 'ai',

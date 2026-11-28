@@ -257,6 +257,10 @@ export const llmCalls = pgTable(
     conversationId: uuid('conversation_id').references(() => conversations.id, { onDelete: 'set null' }),
     channel: varchar('channel', { length: 30 }),
     purpose: varchar('purpose', { length: 30 }).notNull().default('chat'),
+    /** Which provider actually answered ('gemini' | 'openai' | 'anthropic' | 'fallback_offline'). */
+    provider: varchar('provider', { length: 30 }),
+    /** Primary provider that failed before `provider` answered. */
+    fallbackFrom: varchar('fallback_from', { length: 30 }),
     model: varchar('model', { length: 80 }),
     promptTokens: integer('prompt_tokens').notNull().default(0),
     completionTokens: integer('completion_tokens').notNull().default(0),

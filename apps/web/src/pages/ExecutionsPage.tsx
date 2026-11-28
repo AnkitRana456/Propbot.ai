@@ -6,6 +6,7 @@ import { Badge } from '../components/ui/Badge.js';
 import { EmptyState } from '../components/common/EmptyState.js';
 import { Skeleton } from '../components/common/Skeleton.js';
 import { TRIGGER_LABEL } from './FlowsPage.js';
+import { SubNav, SUBNAV } from '../components/layout/SubNav.js';
 
 const STATUS_VARIANT: Record<string, 'mint' | 'gold' | 'slate' | 'blue'> = { completed: 'mint', failed: 'gold', cancelled: 'slate', running: 'blue', waiting: 'blue', ok: 'mint', error: 'gold', skipped: 'slate' };
 const selectCls = 'rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-800 dark:text-white';
@@ -76,6 +77,7 @@ export const ExecutionsPage: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-12">
+      <SubNav label="Automation pages" items={SUBNAV.flows} />
       <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card dark:border-slate-800 dark:bg-slate-900">
         <h1 className="font-serif text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Executions</h1>
         <p className="mt-1 text-xs text-slate-500 sm:text-sm">Every flow run with its step-by-step trace, AI tokens and errors.</p>

@@ -28,7 +28,7 @@ export const PropertyShowcase: React.FC = () => (
   <section id="showcase" className={`${sectionPad} relative overflow-clip`} aria-labelledby="showcase-title">
     <div aria-hidden className="aurora pointer-events-none absolute inset-0 opacity-60" />
     <div className={`${container} relative`}>
-      <SectionHead id="showcase-title" n="05" label="What you sell" title="Whatever you sell, PropBot sells it with you" lead="Flats, villas, plots or shops. Turn them, tap them and watch a property sell." center />
+      <SectionHead id="showcase-title" title="Whatever you sell, PropBot sells it with you" lead="Flats, villas, plots or shops. Turn them, tap them and watch a property sell." center />
       <div className="mt-12 grid gap-6 md:grid-cols-2 md:[&>*:nth-child(even)]:translate-y-10 md:pb-10">
         {KINDS.map((k, i) => (
           <Reveal key={k.id} delay={(i % 2) * 90} className="h-full">

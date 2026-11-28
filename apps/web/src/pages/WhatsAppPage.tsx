@@ -12,6 +12,7 @@ import { WhatsAppConfigTab } from '../components/whatsapp/WhatsAppConfigTab.js';
 import { BroadcastCampaignModal } from '../components/whatsapp/BroadcastCampaignModal.js';
 import { SimulateInboundModal } from '../components/whatsapp/SimulateInboundModal.js';
 import { useWhatsappConfig } from '../services/whatsapp.service.js';
+import { SubNav, SUBNAV } from '../components/layout/SubNav.js';
 
 export function WhatsAppPage() {
   const [activeTab, setActiveTab] = useState<'overview' | 'inbox' | 'config'>('inbox');
@@ -23,6 +24,7 @@ export function WhatsAppPage() {
 
   return (
     <div className="space-y-6">
+      <SubNav label="Channels pages" items={SUBNAV.channels} />
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>

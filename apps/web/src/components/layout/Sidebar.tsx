@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { ChevronDown, ChevronLeft, ChevronRight, Compass, ExternalLink, X } from 'lucide-react';
 import { NAVIGATION_ITEMS, NAV_SECTION_LABEL, isNavVisible, type NavSection } from '../../config/navigation.js';
 import { useAuth } from '../../contexts/AuthContext.js';
@@ -29,6 +29,7 @@ const readClosed = (): NavSection[] => {
 export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse, isMobileOpen, onCloseMobile }) => {
   const { user, company } = useAuth();
   const role = user?.role || 'company_admin';
+  const { pathname } = useLocation();
   const { data: pendingApprovalsCount } = usePendingApprovalsCount();
   const [closed, setClosed] = useState<NavSection[]>(readClosed);
   const visible = NAVIGATION_ITEMS.filter(item => isNavVisible(role, item));
@@ -112,7 +113,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse,
                           title={rail ? item.label : undefined}
                           className={({ isActive }) =>
                             `group flex h-10 items-center gap-3 rounded-lg px-3 text-sm transition-all duration-200 ${rail ? 'md:justify-center md:px-0' : ''} ${
-                              isActive ? 'nav-item-active font-semibold text-accent' : 'text-text-muted hover:translate-x-0.5 hover:bg-surface-2 hover:text-text'
+                              isActive || item.also?.some(p => pathname === p || pathname.startsWith(`${p}/`)) ? 'nav-item-active font-semibold text-accent' : 'text-text-muted hover:translate-x-0.5 hover:bg-surface-2 hover:text-text'
                             }`
                           }
                         >

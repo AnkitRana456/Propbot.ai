@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, ArrowRight, Building2, CalendarCheck, CheckCircle2, Compass, Eye, EyeOff, Flame, Lock, Mail, MailCheck, ShieldCheck, User, Zap } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext.js';
@@ -7,7 +7,7 @@ import { Input } from '../components/ui/Input.js';
 import { BrowserFrame, FloatingCard, ThemedImage, Tilt } from '../components/marketing/Frames.js';
 import { useDocumentMeta } from '../lib/use-document-meta.js';
 
-type Mode = 'login' | 'register' | 'forgot';
+type Mode = 'login' | 'register' | 'forgot' | 'reset';
 
 const API_URL = (import.meta.env.VITE_API_URL as string) || 'http://localhost:3000';
 
@@ -37,7 +37,11 @@ export const AuthPage: React.FC = () => {
   const location = useLocation();
   const { login, isAuthenticated, isInitialized } = useAuth();
 
-  const [mode, setMode] = useState<Mode>(location.pathname === '/register' ? 'register' : 'login');
+  const resetToken = useMemo(() => new URLSearchParams(location.search).get('token') ?? '', [location.search]);
+  const modeFromPath = (p: string): Mode => (p === '/register' ? 'register' : p === '/reset-password' ? 'reset' : 'login');
+  const [mode, setMode] = useState<Mode>(modeFromPath(location.pathname));
+  // The three auth routes share this component instance, so follow the URL when it changes
+  useEffect(() => setMode(modeFromPath(location.pathname)), [location.pathname]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [companyName, setCompanyName] = useState('');
@@ -48,7 +52,7 @@ export const AuthPage: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  useDocumentMeta({ title: `${mode === 'register' ? 'Create your account' : mode === 'forgot' ? 'Reset your password' : 'Log in'} | PropBot Pro`, noindex: true });
+  useDocumentMeta({ title: `${mode === 'register' ? 'Create your account' : mode === 'forgot' || mode === 'reset' ? 'Reset your password' : 'Log in'} | PropBot Pro`, noindex: true });
   const score = useMemo(() => strength(password), [password]);
 
   const switchMode = (m: Mode) => {
@@ -96,6 +100,13 @@ export const AuthPage: React.FC = () => {
             password,
           }),
         );
+      } else if (mode === 'reset') {
+        if (!resetToken) throw new Error('This reset link is incomplete. Please request a new one.');
+        await post('/api/auth/reset-password', { token: resetToken, newPassword: password });
+        setPassword('');
+        switchMode('login');
+        navigate('/login', { replace: true });
+        setNotice('Your password has been changed. Log in with your new password.');
       } else {
         await post('/api/auth/forgot-password', { email });
         setNotice('If an account exists for that email, a reset link is on its way.');
@@ -105,11 +116,18 @@ export const AuthPage: React.FC = () => {
 
   const demoLogin = (demoEmail: string) => run(async () => finish(await post<AuthPayload>('/api/auth/login', { email: demoEmail, password: 'Password123!' })));
 
-  const title = mode === 'login' ? 'Welcome back' : mode === 'register' ? 'Create your workspace' : 'Reset your password';
+  const title = mode === 'login' ? 'Welcome back' : mode === 'register' ? 'Create your workspace' : mode === 'reset' ? 'Choose a new password' : 'Reset your password';
   const subtitle =
-    mode === 'login' ? 'Log in to see your leads, visits and conversations.' : mode === 'register' ? 'Set up your agency in a minute. No card needed.' : 'Enter your email and we will send you a reset link.';
+    mode === 'login'
+      ? 'Log in to see your leads, visits and conversations.'
+      : mode === 'register'
+        ? 'Set up your agency in a minute. No card needed.'
+        : mode === 'reset'
+          ? 'Enter a new password for your account. The link works once and expires after one hour.'
+          : 'Enter your email and we will send you a reset link.';
+  const isRecovery = mode === 'forgot' || mode === 'reset';
 
-  if (isInitialized && isAuthenticated && mode !== 'forgot') return <Navigate to="/dashboard" replace />;
+  if (isInitialized && isAuthenticated && !isRecovery) return <Navigate to="/dashboard" replace />;
 
   return (
     <div className="flex min-h-screen w-full bg-bg text-text">
@@ -172,7 +190,7 @@ export const AuthPage: React.FC = () => {
               <h1 className="text-2xl font-bold tracking-tight text-text">{title}</h1>
               <p className="mt-1 text-sm text-text-muted">{subtitle}</p>
 
-              {mode !== 'forgot' && (
+              {!isRecovery && (
                 <div role="tablist" aria-label="Log in or register" className="mt-6 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1">
                   {([['login', 'Log in'], ['register', 'Create account']] as const).map(([m, label]) => (
                     <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => switchMode(m)} className={`rounded-lg py-2 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${mode === m ? 'bg-surface text-text shadow-sm' : 'text-text-muted hover:text-text'}`}>
@@ -215,17 +233,19 @@ export const AuthPage: React.FC = () => {
                   </>
                 )}
 
-                <Input label="Work email" type="email" required value={email} autoComplete="email" leftIcon={<Mail className="h-4 w-4" />} placeholder="you@agency.com" onChange={e => setEmail(e.target.value)} />
+                {mode !== 'reset' && (
+                  <Input label="Work email" type="email" required value={email} autoComplete="email" leftIcon={<Mail className="h-4 w-4" />} placeholder="you@agency.com" onChange={e => setEmail(e.target.value)} />
+                )}
 
                 {mode !== 'forgot' && (
                   <div>
                     <div className="relative">
-                      <Input label="Password" type={showPassword ? 'text' : 'password'} required minLength={mode === 'register' ? 8 : undefined} value={password} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} leftIcon={<Lock className="h-4 w-4" />} placeholder="At least 8 characters" onChange={e => setPassword(e.target.value)} className="[&_input]:pr-10" />
+                      <Input label="Password" type={showPassword ? 'text' : 'password'} required minLength={mode === 'login' ? undefined : 8} value={password} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} leftIcon={<Lock className="h-4 w-4" />} placeholder="At least 8 characters" onChange={e => setPassword(e.target.value)} className="[&_input]:pr-10" />
                       <button type="button" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} className="absolute right-2.5 top-[1.9rem] rounded p-1 text-text-muted hover:text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
                         {showPassword ? <EyeOff aria-hidden className="h-4 w-4" /> : <Eye aria-hidden className="h-4 w-4" />}
                       </button>
                     </div>
-                    {mode === 'register' && password && (
+                    {mode !== 'login' && password && (
                       <div className="mt-2" aria-live="polite">
                         <div className="flex gap-1" aria-hidden>
                           {[0, 1, 2, 3].map(i => <span key={i} className={`h-1 flex-1 rounded-full transition-colors ${i < score ? (score <= 1 ? 'bg-danger' : score <= 2 ? 'bg-brass' : 'bg-success') : 'bg-border'}`} />)}
@@ -246,20 +266,20 @@ export const AuthPage: React.FC = () => {
                     <span role="status" aria-label="Working" className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
                   ) : (
                     <>
-                      {mode === 'login' ? 'Log in' : mode === 'register' ? 'Create my workspace' : 'Send reset link'}
+                      {mode === 'login' ? 'Log in' : mode === 'register' ? 'Create my workspace' : mode === 'reset' ? 'Set new password' : 'Send reset link'}
                       <ArrowRight aria-hidden className="h-4 w-4" />
                     </>
                   )}
                 </button>
-                {mode === 'forgot' && (
-                  <button type="button" onClick={() => switchMode('login')} className="w-full text-center text-sm font-semibold text-accent hover:underline">Back to log in</button>
+                {isRecovery && (
+                  <button type="button" onClick={() => { switchMode('login'); navigate('/login', { replace: true }); }} className="w-full text-center text-sm font-semibold text-accent hover:underline">Back to log in</button>
                 )}
               </form>
 
               {mode === 'register' && <p className="mt-4 text-center text-xs text-text-muted">By creating an account you agree to be contacted about your workspace.</p>}
             </div>
 
-            {import.meta.env.DEV && mode !== 'forgot' && (
+            {import.meta.env.DEV && !isRecovery && (
               <section aria-label="Demo accounts" className="mt-6 rounded-2xl border border-dashed border-border p-4">
                 <div className="mb-3 flex items-center justify-between">
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">Demo accounts</h2>
