@@ -47,7 +47,7 @@ class PropBotWidgetInstance implements PropBotApi {
         publicKey: config.publicKey,
         apiUrl,
         botName: config.botName || 'Property Advisor AI',
-        primaryColor: config.primaryColor || '#3b82f6',
+        primaryColor: config.primaryColor || '#14B8A6',
         greetingMessage: config.greetingMessage || 'Hello! Welcome to our property portal. How can I assist you today?',
         quickQuestions: config.quickQuestions || [
           'What apartments/villas are available?',

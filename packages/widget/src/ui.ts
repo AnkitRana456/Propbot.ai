@@ -51,13 +51,13 @@ export class ChatWidgetUi {
 
   private getStyles(): string {
     const isDark = this.config.themeMode !== 'light';
-    const bgApp = isDark ? '#070F1E' : '#FFFFFF';
-    const bgCard = isDark ? '#0B1B3A' : '#FAF8F5';
-    const bgSubtle = isDark ? '#102246' : '#F1F5F9';
-    const textMain = isDark ? '#F8FAFC' : '#0B1B3A';
-    const textMuted = isDark ? '#94A3B8' : '#64748B';
-    const borderCol = isDark ? '#182F5D' : '#E2E8F0';
-    const primary = this.config.primaryColor || '#2563EB';
+    const bgApp = isDark ? '#0E1116' : '#FFFFFF';
+    const bgCard = isDark ? '#161B22' : '#FAFAF7';
+    const bgSubtle = isDark ? '#1D232C' : '#F3F4F1';
+    const textMain = isDark ? '#F3F4F1' : '#0E1116';
+    const textMuted = isDark ? '#8A93A3' : '#64748B';
+    const borderCol = isDark ? '#2A313B' : '#E2E8F0';
+    const primary = this.config.primaryColor || '#14B8A6';
 
     return `
       * {
@@ -88,7 +88,7 @@ export class ChatWidgetUi {
         border-bottom-right-radius: 4px;
         font-size: 13px;
         font-weight: 600;
-        box-shadow: 0 4px 20px rgba(11, 27, 58, 0.15);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
         cursor: pointer;
         display: flex;
         align-items: center;
@@ -120,19 +120,19 @@ export class ChatWidgetUi {
         width: 62px;
         height: 62px;
         border-radius: 50%;
-        background: linear-gradient(135deg, ${primary}, #1D4ED8);
+        background: linear-gradient(135deg, ${primary}, #0D9488);
         color: white;
         border: none;
         cursor: pointer;
         display: flex;
         align-items: center;
         justify-content: center;
-        box-shadow: 0 8px 24px rgba(37, 99, 235, 0.35);
+        box-shadow: 0 8px 24px rgba(20, 184, 166, 0.35);
         transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s;
       }
       .propbot-launcher:hover {
         transform: scale(1.06);
-        box-shadow: 0 10px 28px rgba(37, 99, 235, 0.45);
+        box-shadow: 0 10px 28px rgba(20, 184, 166, 0.45);
       }
       .propbot-launcher svg {
         width: 30px;
@@ -165,7 +165,7 @@ export class ChatWidgetUi {
         display: none;
         flex-direction: column;
         overflow: hidden;
-        box-shadow: 0 16px 48px rgba(11, 27, 58, 0.25);
+        box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35);
         animation: propbot-slideup 0.25s cubic-bezier(0.16, 1, 0.3, 1);
       }
       @keyframes propbot-slideup {
@@ -194,14 +194,14 @@ export class ChatWidgetUi {
         width: 38px;
         height: 38px;
         border-radius: 50%;
-        background: linear-gradient(135deg, ${primary}, #1D4ED8);
+        background: linear-gradient(135deg, ${primary}, #0F766E);
         display: flex;
         align-items: center;
         justify-content: center;
         color: white;
         font-weight: 700;
         font-size: 16px;
-        box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
+        box-shadow: 0 2px 8px rgba(20, 184, 166, 0.3);
       }
       .propbot-title {
         font-size: 15px;
@@ -241,6 +241,9 @@ export class ChatWidgetUi {
         padding: 4px 6px;
         cursor: pointer;
         outline: none;
+      }
+      .propbot-lang-select:focus {
+        border-color: ${primary};
       }
       .propbot-close-btn {
         background: none;
@@ -321,10 +324,10 @@ export class ChatWidgetUi {
       }
       .propbot-msg.visitor {
         align-self: flex-end;
-        background: linear-gradient(135deg, ${primary}, #1D4ED8);
+        background: linear-gradient(135deg, ${primary}, #0D9488);
         color: white;
         border-bottom-right-radius: 3px;
-        box-shadow: 0 2px 8px rgba(37, 99, 235, 0.2);
+        box-shadow: 0 4px 14px rgba(20, 184, 166, 0.25);
       }
       .propbot-msg.bot {
         align-self: flex-start;
@@ -346,11 +349,11 @@ export class ChatWidgetUi {
       }
       .propbot-property-img {
         height: 110px;
-        background: linear-gradient(135deg, #102246, #0B1B3A);
+        background: linear-gradient(135deg, #1D232C, #161B22);
         display: flex;
         align-items: center;
         justify-content: center;
-        color: #94A3B8;
+        color: #8A93A3;
         font-size: 11px;
         font-weight: 600;
       }
@@ -440,20 +443,21 @@ export class ChatWidgetUi {
       }
       .propbot-input {
         flex: 1;
-        background: ${bgApp};
+        background: ${isDark ? '#1D232C' : '#FFFFFF'};
         border: 1px solid ${borderCol};
         border-radius: 12px;
         padding: 10px 14px;
         color: ${textMain};
         font-size: 13.5px;
         outline: none;
-        transition: border-color 0.15s;
+        transition: border-color 0.15s, box-shadow 0.15s;
       }
       .propbot-input:focus {
         border-color: ${primary};
+        box-shadow: 0 0 0 1px ${primary};
       }
       .propbot-send-btn {
-        background: ${primary};
+        background: linear-gradient(135deg, ${primary}, #0D9488);
         color: white;
         border: none;
         border-radius: 12px;
@@ -463,10 +467,12 @@ export class ChatWidgetUi {
         display: flex;
         align-items: center;
         justify-content: center;
-        transition: transform 0.15s;
+        transition: transform 0.15s, box-shadow 0.15s;
+        box-shadow: 0 2px 8px rgba(20, 184, 166, 0.25);
       }
       .propbot-send-btn:hover {
         transform: scale(1.04);
+        box-shadow: 0 4px 12px rgba(20, 184, 166, 0.4);
       }
 
       /* Trust Row */
@@ -488,8 +494,8 @@ export class ChatWidgetUi {
 
       /* Lead form banner */
       .propbot-lead-banner {
-        background: ${isDark ? '#102246' : '#EFF6FF'};
-        border: 1px solid ${isDark ? '#182F5D' : '#BFDBFE'};
+        background: ${isDark ? '#161B22' : '#F0FDFA'};
+        border: 1px solid ${isDark ? '#2A313B' : '#CCFBF1'};
         border-radius: 12px;
         padding: 12px;
         margin-top: 6px;
@@ -507,19 +513,29 @@ export class ChatWidgetUi {
         font-size: 12.5px;
         border-radius: 8px;
         border: 1px solid ${borderCol};
-        background: ${bgApp};
+        background: ${isDark ? '#1D232C' : '#FFFFFF'};
         color: ${textMain};
+      }
+      .propbot-lead-form input:focus {
+        outline: none;
+        border-color: ${primary};
       }
       .propbot-lead-form button {
         width: 100%;
         padding: 9px;
-        background: ${primary};
+        background: linear-gradient(135deg, ${primary}, #0D9488);
         color: white;
         border: none;
         border-radius: 8px;
         font-size: 12px;
         font-weight: 700;
         cursor: pointer;
+        transition: transform 0.15s, opacity 0.15s;
+        box-shadow: 0 2px 8px rgba(20, 184, 166, 0.25);
+      }
+      .propbot-lead-form button:hover {
+        opacity: 0.95;
+        transform: translateY(-1px);
       }
 
       /* Mic / TTS buttons */

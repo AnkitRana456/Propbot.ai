@@ -711,7 +711,14 @@ function TestChatLoader({ bot, onClose }: { bot: ChatbotResponse; onClose: () =>
       setTimeout(() => {
         const PB = win.PropBot as { init: (c: object) => void; open: () => void } | undefined;
         if (PB) {
-          PB.init({ publicKey: bot.publicKey, apiUrl });
+          const primaryColor = bot.config?.appearance?.primaryColor || '#14B8A6';
+          PB.init({
+            publicKey: bot.publicKey,
+            apiUrl,
+            primaryColor,
+            botName: bot.name || 'Property Advisor AI',
+            themeMode: 'dark',
+          });
           setTimeout(() => PB.open(), 300);
         }
       }, 200);
