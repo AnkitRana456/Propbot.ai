@@ -134,14 +134,24 @@ const geminiAdapter: ProviderAdapter = {
   stream: (req, onChunk) => generateTextStream(req, onChunk, { attempts: 1, timeoutMs: req.timeoutMs ?? Math.max(aiTimeoutMs(), DEFAULT_STREAM_TIMEOUT_MS) }),
 };
 
+function getOpenAiConfig() {
+  const hasNeonGateway = Boolean(process.env.NEON_AI_GATEWAY_TOKEN && process.env.NEON_AI_GATEWAY_BASE_URL);
+  const apiKey = (hasNeonGateway ? process.env.NEON_AI_GATEWAY_TOKEN : process.env.OPENAI_API_KEY) ?? '';
+  const url = hasNeonGateway
+    ? `${process.env.NEON_AI_GATEWAY_BASE_URL!.replace(/\/+$/, '')}/v1/chat/completions`
+    : 'https://api.openai.com/v1/chat/completions';
+  return { apiKey, url, isConfigured: Boolean(process.env.OPENAI_API_KEY || (process.env.NEON_AI_GATEWAY_TOKEN && process.env.NEON_AI_GATEWAY_BASE_URL)) };
+}
+
 const openaiAdapter: ProviderAdapter = {
   id: 'openai',
-  label: 'OpenAI',
-  isConfigured: () => Boolean(process.env.OPENAI_API_KEY),
+  label: process.env.NEON_AI_GATEWAY_TOKEN ? 'Neon AI Gateway' : 'OpenAI',
+  isConfigured: () => getOpenAiConfig().isConfigured,
   defaultModel: fast => process.env.OPENAI_MODEL?.trim() || (fast ? 'gpt-4o-mini' : 'gpt-4o'),
   async generate(req) {
     const started = Date.now();
-    const { res, done } = await post('OpenAI', 'https://api.openai.com/v1/chat/completions', { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` }, openaiBody(req, false), req.timeoutMs ?? aiTimeoutMs());
+    const { apiKey, url } = getOpenAiConfig();
+    const { res, done } = await post('OpenAI', url, { Authorization: `Bearer ${apiKey}` }, openaiBody(req, false), req.timeoutMs ?? aiTimeoutMs());
     try {
       const data = (await res.json()) as Json;
       return result(req, data.choices?.[0]?.message?.content ?? '', started, { prompt: data.usage?.prompt_tokens, completion: data.usage?.completion_tokens });
@@ -151,7 +161,8 @@ const openaiAdapter: ProviderAdapter = {
   },
   async stream(req, onChunk) {
     const started = Date.now();
-    const { res, done } = await post('OpenAI', 'https://api.openai.com/v1/chat/completions', { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` }, openaiBody(req, true), req.timeoutMs ?? Math.max(aiTimeoutMs(), DEFAULT_STREAM_TIMEOUT_MS));
+    const { apiKey, url } = getOpenAiConfig();
+    const { res, done } = await post('OpenAI', url, { Authorization: `Bearer ${apiKey}` }, openaiBody(req, true), req.timeoutMs ?? Math.max(aiTimeoutMs(), DEFAULT_STREAM_TIMEOUT_MS));
     let text = '';
     let usage: { prompt?: number; completion?: number } | undefined;
     try {

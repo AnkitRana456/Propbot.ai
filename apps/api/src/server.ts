@@ -33,6 +33,7 @@ import { growthRouter } from './routes/growth.routes.js';
 import { voiceRouter } from './routes/voice.routes.js';
 import { voiceStudioRouter } from './routes/voice-studio.routes.js';
 import { elevenLabsLlmRouter } from './routes/elevenlabs-llm.routes.js';
+import { neonRouter } from './routes/neon.routes.js';
 import { mcpRouter } from './routes/mcp.routes.js';
 import { enterpriseRouter, statusRouter } from './routes/enterprise.routes.js';
 import { publicChatRouter } from './routes/public-chat.routes.js';
@@ -224,6 +225,7 @@ export function createApp(): Express {
   // ElevenLabs Custom LLM — public endpoint (secured by x-elevenlabs-secret header)
   app.use('/api/elevenlabs/llm', elevenLabsLlmRouter);
   app.use('/api/mcp', mcpRouter);
+  app.use('/api/neon', neonRouter);
   app.use('/api/enterprise', enterpriseRouter);
   app.use('/api/status', statusRouter);
 

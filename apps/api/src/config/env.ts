@@ -88,6 +88,21 @@ export const envSchema = z.object({
   R2_BUCKET_NAME: z.string().optional(),
   R2_ENDPOINT: z.string().optional(),
 
+  // Neon Platform Services
+  DATABASE_URL_UNPOOLED: z.string().optional(),
+  NEON_BRANCH: z.string().optional(),
+  NEON_BRANCH_ID: z.string().optional(),
+  NEON_FUNCTION_HOST_SUFFIX: z.string().optional(),
+  NEON_REALTIME_URL: z.string().optional(),
+  NEON_REALTIME_SECRET: z.string().optional(),
+  NEON_AI_GATEWAY_TOKEN: z.string().optional(),
+  NEON_AI_GATEWAY_BASE_URL: z.string().optional(),
+  AWS_ACCESS_KEY_ID: z.string().optional(),
+  AWS_SECRET_ACCESS_KEY: z.string().optional(),
+  AWS_ENDPOINT_URL_S3: z.string().optional(),
+  AWS_REGION: z.string().optional(),
+  NEON_STORAGE_BUCKET: z.string().default('uploads'),
+
   // Outbound Email (SMTP)
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.string().optional(),
@@ -180,7 +195,12 @@ export function getMaskedConfigSummary(): Record<string, string> {
     whatsapp: process.env.META_WHATSAPP_TOKEN
       ? `Configured (${maskSecret(process.env.META_WHATSAPP_TOKEN)})`
       : 'Not Configured',
-    storage: process.env.R2_ACCESS_KEY_ID ? 'Configured' : 'Not Configured',
+    storage: (process.env.R2_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID) ? 'Configured' : 'Not Configured',
+    neonPostgres: process.env.DATABASE_URL?.includes('neon.tech') ? 'Connected' : 'External/Local',
+    neonStorage: (process.env.AWS_ENDPOINT_URL_S3 || process.env.AWS_ACCESS_KEY_ID) ? 'Configured' : 'Not Configured',
+    neonAiGateway: process.env.NEON_AI_GATEWAY_TOKEN ? 'Configured' : 'Not Configured',
+    neonFunctions: process.env.NEON_FUNCTION_HOST_SUFFIX ? 'Configured' : 'Not Configured',
+    neonRealtime: process.env.NEON_REALTIME_URL ? 'Configured' : 'Not Configured',
     smtp: process.env.SMTP_HOST ? `Configured (${process.env.SMTP_HOST})` : 'Not Configured',
   };
 }

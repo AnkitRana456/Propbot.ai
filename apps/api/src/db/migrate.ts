@@ -13,6 +13,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const migrationsFolder = [path.join(__dirname, 'migrations'), path.join(__dirname, '..', 'src', 'db', 'migrations')].find(p => fs.existsSync(p)) ?? path.join(__dirname, 'migrations');
 
 const connectionString =
+  process.env.DATABASE_URL_UNPOOLED ||
   process.env.DATABASE_URL ||
   'postgresql://propbot:propbot_password@localhost:5432/propbot_pro?sslmode=disable';
 
