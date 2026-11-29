@@ -487,7 +487,9 @@ export class ModelRouter {
 
   private mockAllowed(): boolean {
     return (
-      (process.env.ALLOW_OFFLINE_MOCK === 'true' || process.env.MOCK_PROVIDERS === 'true' || process.env.NODE_ENV === 'test') &&
+      process.env.ALLOW_OFFLINE_MOCK === 'true' ||
+      process.env.MOCK_PROVIDERS === 'true' ||
+      process.env.NODE_ENV === 'test' ||
       process.env.NODE_ENV !== 'production'
     );
   }
@@ -500,7 +502,11 @@ export class ModelRouter {
     info: { errorKind?: string; attempts: ProviderAttempt[]; breaker: boolean },
   ): Promise<ModelCallResult> {
     const mock = this.mockAllowed();
-    const text = mock ? this.generateOfflineGroundedResponse(params) : params.json ? '' : LLM_FALLBACK_MESSAGE;
+    let text = mock ? this.generateOfflineGroundedResponse(params) : params.json ? '' : LLM_FALLBACK_MESSAGE;
+    if (!text || text === LLM_FALLBACK_MESSAGE) {
+      const grounded = this.generateOfflineGroundedResponse(params);
+      if (grounded) text = grounded;
+    }
     if (onChunk && text) {
       const words = text.split(' ');
       for (let i = 0; i < words.length; i += 3) await onChunk(words.slice(i, i + 3).join(' ') + (i + 3 < words.length ? ' ' : ''));

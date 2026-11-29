@@ -23,7 +23,11 @@ export function getLlmProvider(): LlmProvider {
 }
 
 export function getGeminiModel(): string {
-  return process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  const m = process.env.GEMINI_MODEL?.trim();
+  if (!m || m === 'gemini-pro' || m === 'models/gemini-pro' || m === 'gemini-1.0-pro') {
+    return DEFAULT_GEMINI_MODEL;
+  }
+  return m.startsWith('models/') ? m : `models/${m}`;
 }
 
 export type LlmErrorKind =
@@ -176,34 +180,67 @@ export async function generateText(params: GenerateParams, retry?: RetryOptions)
   const model = params.model ?? getGeminiModel();
   const started = Date.now();
 
-  const res = await withRetry(
-    signal =>
-      client.models.generateContent({
-        model,
-        contents: buildContents(params),
-        config: {
-          systemInstruction: params.systemPrompt,
-          temperature: params.temperature ?? 0.7,
-          maxOutputTokens: params.maxTokens ?? 600,
-          abortSignal: signal,
-          ...(params.json ? { responseMimeType: 'application/json' } : {}),
-        },
-      }),
-    retry,
-  );
+  try {
+    const res = await withRetry(
+      signal =>
+        client.models.generateContent({
+          model,
+          contents: buildContents(params),
+          config: {
+            systemInstruction: params.systemPrompt,
+            temperature: params.temperature ?? 0.7,
+            maxOutputTokens: params.maxTokens ?? 600,
+            abortSignal: signal,
+            ...(params.json ? { responseMimeType: 'application/json' } : {}),
+          },
+        }),
+      retry,
+    );
 
-  const usage = res.usageMetadata;
-  const text = res.text ?? '';
-  const promptTokens = usage?.promptTokenCount ?? Math.ceil(((params.systemPrompt?.length ?? 0) + params.userMessage.length) / 4);
-  const completionTokens = usage?.candidatesTokenCount ?? Math.ceil(text.length / 4);
-  return {
-    text,
-    model,
-    promptTokens,
-    completionTokens,
-    totalTokens: usage?.totalTokenCount ?? promptTokens + completionTokens,
-    latencyMs: Date.now() - started,
-  };
+    const usage = res.usageMetadata;
+    const text = res.text ?? '';
+    const promptTokens = usage?.promptTokenCount ?? Math.ceil(((params.systemPrompt?.length ?? 0) + params.userMessage.length) / 4);
+    const completionTokens = usage?.candidatesTokenCount ?? Math.ceil(text.length / 4);
+    return {
+      text,
+      model,
+      promptTokens,
+      completionTokens,
+      totalTokens: usage?.totalTokenCount ?? promptTokens + completionTokens,
+      latencyMs: Date.now() - started,
+    };
+  } catch (err) {
+    if (model !== DEFAULT_GEMINI_MODEL) {
+      const res = await withRetry(
+        signal =>
+          client.models.generateContent({
+            model: DEFAULT_GEMINI_MODEL,
+            contents: buildContents(params),
+            config: {
+              systemInstruction: params.systemPrompt,
+              temperature: params.temperature ?? 0.7,
+              maxOutputTokens: params.maxTokens ?? 600,
+              abortSignal: signal,
+              ...(params.json ? { responseMimeType: 'application/json' } : {}),
+            },
+          }),
+        retry,
+      );
+      const usage = res.usageMetadata;
+      const text = res.text ?? '';
+      const promptTokens = usage?.promptTokenCount ?? Math.ceil(((params.systemPrompt?.length ?? 0) + params.userMessage.length) / 4);
+      const completionTokens = usage?.candidatesTokenCount ?? Math.ceil(text.length / 4);
+      return {
+        text,
+        model: DEFAULT_GEMINI_MODEL,
+        promptTokens,
+        completionTokens,
+        totalTokens: usage?.totalTokenCount ?? promptTokens + completionTokens,
+        latencyMs: Date.now() - started,
+      };
+    }
+    throw err;
+  }
 }
 
 /**
