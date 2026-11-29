@@ -80,8 +80,10 @@ LIMIT 1;
   </div>
 
   <script>
-    const PUBLIC_KEY = 'pb_live_c068e30506c66d633ea803cc225d9fa4dc12715306b9219f';
-    const API_URL = 'http://localhost:3000';
+    const PUBLIC_KEY = 'pb_smoke_ca7856306b80a8a938848630028a75c8';
+    const API_URL = window.location.hostname === 'localhost' 
+      ? 'http://localhost:3000' 
+      : 'https://propbotai-production-174b2f5e.up.railway.app';
 
     function getParams() {
       return {
