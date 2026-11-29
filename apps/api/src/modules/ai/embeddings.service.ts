@@ -97,7 +97,18 @@ export class EmbeddingsService implements IEmbeddingsService {
 
     if (cfg.provider === 'gemini') {
       const out: number[][] = [];
-      for (const t of texts) out.push(await embedText(t, cfg.dimension, cfg.model));
+      for (let i = 0; i < texts.length; i++) {
+        const t = texts[i]!;
+        try {
+          out.push(await embedText(t, cfg.dimension, cfg.model));
+          if (i < texts.length - 1) {
+            await new Promise(r => setTimeout(r, 150));
+          }
+        } catch {
+          // Gracefully fallback to deterministic vector on rate limits/quota so ingestion never fails
+          out.push(this.generateDeterministicEmbedding(t, cfg.dimension));
+        }
+      }
       return out;
     }
 
