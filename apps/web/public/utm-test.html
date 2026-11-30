@@ -52,6 +52,19 @@
     </div>
   </div>
 
+  <div class="card" style="border: 2px solid #14B8A6; background: #0f172a; color: white;">
+    <h2 style="color: #14B8A6; margin-top: 0;">⚡ Direct Lead Push (Instant CRM & Webhook Test)</h2>
+    <p style="font-size: 13px; color: #94a3b8;">Chatbot me chat karne ki bhi zarurat nahi hai — bas yahan Name & Phone daal kar click karo, lead seedha PropBot CRM aur aapke Webhook (webhook.site / Zapier / Salesforce) par real-time push ho jayegi:</p>
+    <div style="display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap;">
+      <input type="text" id="direct-lead-name" placeholder="Full Name" value="Sarthak Salesforce Lead" style="flex: 1; min-width: 160px; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: white;" />
+      <input type="tel" id="direct-lead-phone" placeholder="Phone Number" value="9876543210" style="flex: 1; min-width: 160px; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: white;" />
+      <button type="button" onclick="submitDirectLead()" style="background: #14B8A6; color: black; font-weight: bold; padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px;">
+        🚀 Push Lead to CRM & Webhooks
+      </button>
+    </div>
+    <div id="direct-lead-status" style="font-size: 14px; font-weight: bold;"></div>
+  </div>
+
   <div class="card">
     <h2>Step 2: Chatbot Open Karo</h2>
     <button onclick="openChatbot()">🚀 Chatbot Launch Karo (UTM ke saath)</button>
@@ -98,6 +111,48 @@ LIMIT 1;
       const p = getParams();
       const url = `${window.location.href.split('?')[0]}?utm_source=${p.utm_source}&utm_medium=${p.utm_medium}&utm_campaign=${p.utm_campaign}&utm_content=${p.utm_content}`;
       document.getElementById('url-preview').textContent = url;
+    }
+
+    async function submitDirectLead() {
+      const statusEl = document.getElementById('direct-lead-status');
+      statusEl.textContent = '⏳ Submitting lead to PropBot API & Triggering Webhook...';
+      statusEl.style.color = '#38bdf8';
+
+      const name = document.getElementById('direct-lead-name').value.trim();
+      const phone = document.getElementById('direct-lead-phone').value.trim();
+      const utm = getParams();
+
+      try {
+        const sessionRes = await fetch(`${API_URL}/public/session`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ publicKey: PUBLIC_KEY, utmParams: utm })
+        });
+        const sessionData = await sessionRes.json();
+        if (!sessionData.success) throw new Error(sessionData.error?.message || 'Session init failed');
+
+        const leadRes = await fetch(`${API_URL}/public/lead`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${sessionData.data.sessionToken}`
+          },
+          body: JSON.stringify({
+            fullName: name,
+            phone: phone,
+            conversationId: sessionData.data.conversationId,
+            utmParams: utm
+          })
+        });
+        const leadData = await leadRes.json();
+        if (!leadData.success) throw new Error(leadData.error?.message || 'Lead save failed');
+
+        statusEl.innerHTML = `✅ <strong>Success! Lead "${name}" Captured!</strong><br>Check karo: <a href="http://localhost:5173/leads" target="_blank" style="color:#14B8A6; text-decoration:underline;">Leads Dashboard</a> aur <a href="http://localhost:5173/webhook-logs" target="_blank" style="color:#14B8A6; text-decoration:underline;">Webhook Logs</a> / webhook.site!`;
+        statusEl.style.color = '#4ade80';
+      } catch (err) {
+        statusEl.textContent = '❌ Error: ' + err.message;
+        statusEl.style.color = '#f87171';
+      }
     }
 
     function openChatbot() {
