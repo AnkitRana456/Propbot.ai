@@ -37,6 +37,7 @@ import { neonRouter } from './routes/neon.routes.js';
 import { mcpRouter } from './routes/mcp.routes.js';
 import { enterpriseRouter, statusRouter } from './routes/enterprise.routes.js';
 import { publicChatRouter } from './routes/public-chat.routes.js';
+import { chatMessagesRouter } from './routes/chat-messages.routes.js';
 import { authRateLimiter, generalApiRateLimiter, tenantApiRateLimiter } from './middlewares/rate-limiter.js';
 import { cronRouter } from './routes/cron.routes.js';
 import { paymentsRouter } from './routes/payments.routes.js';
@@ -199,6 +200,7 @@ export function createApp(): Express {
   app.use('/api/actions', actionsRouter);
   app.use('/api/knowledge-references', knowledgeReferencesRouter);
   app.use('/api/leads', leadsRouter);
+  app.use('/api/chat-messages', chatMessagesRouter);
   app.use('/api/crm', crmRouter);
   app.use('/api/crm', copilotRouter);
   app.use('/api/properties', propertiesRouter);

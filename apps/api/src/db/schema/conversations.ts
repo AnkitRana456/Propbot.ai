@@ -7,8 +7,9 @@ import {
   jsonb,
   timestamp,
   index,
+  primaryKey,
 } from 'drizzle-orm/pg-core';
-import { sql } from 'drizzle-orm';
+import { sql, desc } from 'drizzle-orm';
 import { companies } from './companies.js';
 import { chatbots } from './chatbots.js';
 import { contacts } from './contacts.js';
@@ -72,5 +73,29 @@ export const messages = pgTable(
   table => [
     index('messages_conversation_created_idx').on(table.conversationId, table.createdAt),
     index('messages_company_idx').on(table.companyId),
+  ],
+);
+
+export const chatMessages = pgTable(
+  'chat_messages',
+  {
+    id: uuid('id').defaultRandom().notNull(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    senderId: text('sender_id'),
+    senderType: text('sender_type').notNull(),
+    messengerId: text('messenger_id'),
+    content: text('content').notNull(),
+    attachmentUrl: text('attachment_url'),
+    metadata: jsonb('metadata').default(sql`'{}'::jsonb`),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [
+    primaryKey({ columns: [table.id, table.createdAt] }),
+    index('chat_messages_conversation_created_idx').on(table.conversationId, desc(table.createdAt)),
+    index('chat_messages_messenger_id_idx')
+      .on(table.messengerId)
+      .where(sql`${table.messengerId} IS NOT NULL`),
   ],
 );

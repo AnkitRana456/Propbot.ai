@@ -190,6 +190,13 @@
       "when": 1794480000000,
       "tag": "0027_ai_provider_and_embedding_tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796133000000,
+      "tag": "0028_timescaledb_chat_messages",
+      "breakpoints": true
     }
   ]
 }

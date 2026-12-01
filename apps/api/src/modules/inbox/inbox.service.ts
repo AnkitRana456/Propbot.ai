@@ -12,6 +12,7 @@ import { db } from '../../db/index.js';
 import { conversationNotes, conversations, messages, notifications, users } from '../../db/schema/index.js';
 import { badRequest, conflict, notFound } from '../../utils/api-error.js';
 import { dispatchReply, whatsappWindowExpired } from './channel-dispatch.js';
+import { chatMessagesService } from '../chat/chat-messages.service.js';
 
 type Row = {
   id: string;
@@ -170,6 +171,15 @@ class InboxService {
       content: input.content,
       metadata: { channel: r.channel, provider: result.provider, providerMessageId: result.providerMessageId, deliveryStatus: result.status, templateName: result.templateName, mediaUrl: input.mediaUrl },
     });
+    await chatMessagesService.storeMessage({
+      conversationId: id,
+      senderId: userId,
+      senderType: 'agent',
+      messengerId: result.providerMessageId ?? null,
+      content: input.content,
+      attachmentUrl: input.mediaUrl ?? null,
+      metadata: { channel: r.channel, provider: result.provider, providerMessageId: result.providerMessageId, deliveryStatus: result.status, templateName: result.templateName },
+    });
     // A human answered: AI stays quiet, the conversation is theirs, response time is recorded once.
     const meta = { ...(r.metadata ?? {}), aiPaused: true, takenOverBy: userId };
     await db
@@ -243,6 +253,15 @@ class InboxService {
       });
     }
     return { id: note!.id, authorId: userId, authorName: author?.name ?? null, body: note!.body, mentions, createdAt: note!.createdAt.toISOString() };
+  }
+
+  async getMessages(companyId: string, id: string, opts?: { cursor?: string; limit?: number }) {
+    await this.row(companyId, id);
+    return chatMessagesService.getMessagesByCursor({
+      conversationId: id,
+      cursor: opts?.cursor,
+      limit: opts?.limit ?? 50,
+    });
   }
 
   async counts(companyId: string): Promise<Record<string, number>> {

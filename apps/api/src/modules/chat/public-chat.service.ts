@@ -17,6 +17,7 @@ import { retrievalService } from '../ai/retrieval.service.js';
 import { leadsService } from '../leads/leads.service.js';
 import { billingService } from '../billing/billing.service.js';
 import { loadMediaForMessage } from './media-loader.js';
+import { chatMessagesService } from './chat-messages.service.js';
 import { prepareAgentTurn, collectAttributes, applyPendingAttributes, loadConversationHistory } from '../agents/agent-chat.js';
 import type { MediaItem } from './media-triggers.js';
 import { buyerDnaService } from '../leads/buyer-dna.service.js';
@@ -318,9 +319,17 @@ export class PublicChatService {
       companyId: session.companyId,
       conversationId: session.conversationId,
       senderType: 'visitor',
+      senderId: session.sub,
       content: params.message.trim(),
       sentiment: frustrated ? 'frustrated' : null,
       metadata: {},
+    });
+    await chatMessagesService.storeMessage({
+      conversationId: session.conversationId,
+      senderId: session.sub,
+      senderType: 'user',
+      content: params.message.trim(),
+      metadata: frustrated ? { sentiment: 'frustrated' } : {},
     });
 
     // A teammate took control in the inbox: store the visitor message, stay silent (the agent will answer)
@@ -387,6 +396,14 @@ export class PublicChatService {
       await db.insert(messages).values({
         companyId: session.companyId,
         conversationId: session.conversationId,
+        senderType: 'bot',
+        senderId: session.chatbotId,
+        content: fallbackReply,
+        metadata: { aiOffline: true },
+      });
+      await chatMessagesService.storeMessage({
+        conversationId: session.conversationId,
+        senderId: session.chatbotId,
         senderType: 'bot',
         content: fallbackReply,
         metadata: { aiOffline: true },
@@ -460,6 +477,14 @@ export class PublicChatService {
     await db.insert(messages).values({
       companyId: session.companyId,
       conversationId: session.conversationId,
+      senderType: 'bot',
+      senderId: session.chatbotId,
+      content: reply,
+      metadata: { citations },
+    });
+    await chatMessagesService.storeMessage({
+      conversationId: session.conversationId,
+      senderId: session.chatbotId,
       senderType: 'bot',
       content: reply,
       metadata: { citations },
@@ -550,6 +575,14 @@ export class PublicChatService {
     await db.insert(messages).values({
       companyId: session.companyId,
       conversationId: session.conversationId,
+      senderType: 'bot',
+      senderId: session.chatbotId,
+      content: reply,
+      metadata: { isEscalationNotice: true },
+    });
+    await chatMessagesService.storeMessage({
+      conversationId: session.conversationId,
+      senderId: session.chatbotId,
       senderType: 'bot',
       content: reply,
       metadata: { isEscalationNotice: true },
@@ -812,12 +845,26 @@ export class PublicChatService {
     };
   }
 
-  async getHistory(token: string, conversationId: string) {
+  async getHistory(token: string, conversationId: string, opts?: { cursor?: string; limit?: number }) {
     const session = this.verifySessionToken(token);
     if (session.conversationId !== conversationId) {
       const err = new Error('Conversation ID does not match session');
       Object.assign(err, { statusCode: 403 });
       throw err;
+    }
+
+    const { messages: tsRows, nextCursor } = await chatMessagesService.getMessagesByCursor({
+      conversationId,
+      cursor: opts?.cursor,
+      limit: opts?.limit ?? 50,
+    });
+
+    if (tsRows.length > 0 || opts?.cursor) {
+      return {
+        conversationId,
+        messages: tsRows,
+        nextCursor,
+      };
     }
 
     const rows = await db
@@ -836,6 +883,7 @@ export class PublicChatService {
     return {
       conversationId,
       messages: rows,
+      nextCursor: null,
     };
   }
 }

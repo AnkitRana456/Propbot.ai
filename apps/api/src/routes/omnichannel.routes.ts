@@ -62,6 +62,11 @@ inboxRouter.get('/:id', view, enforcePolicy('inbox', 'view'), logAccess('convers
   }
   return send(res, out);
 }));
+inboxRouter.get('/:id/messages', view, enforcePolicy('inbox', 'view'), h(async (req, res) => {
+  const cursor = typeof req.query.cursor === 'string' ? req.query.cursor : undefined;
+  const limit = req.query.limit ? Number(req.query.limit) : 50;
+  return send(res, await inboxService.getMessages(company(req), param(req), { cursor, limit }));
+}));
 inboxRouter.post('/:id/reply', view, enforcePolicy('inbox', 'add'), h(async (req, res) => send(res, await inboxService.reply(company(req), me(req), param(req), inboxReplySchema.parse(req.body)))));
 inboxRouter.post('/:id/take-control', view, h(async (req, res) => send(res, await inboxService.takeControl(company(req), me(req), param(req)))));
 inboxRouter.post('/:id/hand-back', view, h(async (req, res) => send(res, await inboxService.handBackToAi(company(req), param(req)))));

@@ -250,7 +250,9 @@ export class PublicChatController {
         return;
       }
 
-      const history = await publicChatService.getHistory(token, conversationId);
+      const cursor = req.query.cursor as string | undefined;
+      const limit = req.query.limit ? Number(req.query.limit) : undefined;
+      const history = await publicChatService.getHistory(token, conversationId, { cursor, limit });
       res.status(200).json({ success: true, data: history });
     } catch (err) {
       next(err);

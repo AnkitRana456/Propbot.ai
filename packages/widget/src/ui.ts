@@ -812,15 +812,20 @@ export class ChatWidgetUi {
       });
       if (!res.ok) return 0;
       const data = await res.json();
-      const rows = (data?.data?.messages ?? []) as Array<{ senderType: string; content: string }>;
+      const rows = (data?.data?.messages ?? []) as Array<{ senderType: string; content: string; createdAt?: string }>;
+      // /public/history may return newest-first (cursor-paginated); render oldest-to-newest in the chat UI
+      const ordered = [...rows].sort((a, b) => {
+        if (!a.createdAt || !b.createdAt) return 0;
+        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      });
       let shown = 0;
-      for (const m of rows.slice(-40)) {
+      for (const m of ordered.slice(-40)) {
         if (!m.content?.trim()) continue;
-        if (m.senderType === 'visitor') {
+        if (m.senderType === 'visitor' || m.senderType === 'user') {
           this.addVisitorMessage(m.content);
           this.visitorMessageCount++;
           shown++;
-        } else if (m.senderType === 'bot' || m.senderType === 'agent' || m.senderType === 'user') {
+        } else if (m.senderType === 'bot' || m.senderType === 'agent') {
           this.addBotMessage(m.content);
           shown++;
         }
