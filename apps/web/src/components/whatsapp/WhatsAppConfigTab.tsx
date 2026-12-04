@@ -107,7 +107,7 @@ export function WhatsAppConfigTab() {
   return (
     <form onSubmit={handleSaveAll} className="space-y-6 max-w-4xl">
       {/* Quick Sandbox Connect Card */}
-      <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 dark:border-blue-500/30 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+      <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-slate-900/90 dark:to-emerald-950/40 border border-blue-200 dark:border-emerald-500/30 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
         <div className="flex items-center space-x-3">
           <div className="p-2.5 bg-blue-600 text-white rounded-xl shadow-xs">
             <ShieldCheck className="h-5 w-5" />
