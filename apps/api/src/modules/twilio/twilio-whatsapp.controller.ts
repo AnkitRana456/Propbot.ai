@@ -34,34 +34,38 @@ export class TwilioWhatsAppController {
 
       console.info('[Twilio] inbound', { from: fromPhone, to: toDigits, body });
 
-      const allConfigs = await db
-        .select({
-          companyId: whatsappConfigs.companyId,
-          chatbotId: whatsappConfigs.chatbotId,
-          businessPhoneNumber: whatsappConfigs.businessPhoneNumber,
-          status: whatsappConfigs.status,
-        })
-        .from(whatsappConfigs)
-        .orderBy(desc(whatsappConfigs.updatedAt));
-
-      const matched = allConfigs.find(
-        c => c.businessPhoneNumber?.replace(/\D/g, '') === toDigits,
-      );
-      const fallback = allConfigs[0];
-
-      const targetCompanyId: string | undefined = matched?.companyId ?? fallback?.companyId;
-      const targetChatbotId: string | undefined = matched?.chatbotId ?? fallback?.chatbotId ?? undefined;
-
-      if (!targetCompanyId) {
-        console.warn('[Twilio] no WhatsApp config found for', toDigits);
-        res.type('text/xml').status(200).send('<?xml version="1.0" encoding="UTF-8"?><Response></Response>');
-        return;
-      }
-
-      let replyText =
+      const defaultReply =
         'Namaste! Thank you for reaching out. We have 2BHK & 3BHK residences starting from ₹45 Lakh. Would you like pricing details or to schedule a site visit?';
 
-      const work = async (): Promise<{ conversationId?: string; answer?: string }> => {
+      const work = async (): Promise<{
+        companyId?: string;
+        chatbotId?: string;
+        conversationId?: string;
+        answer?: string;
+      }> => {
+        const allConfigs = await db
+          .select({
+            companyId: whatsappConfigs.companyId,
+            chatbotId: whatsappConfigs.chatbotId,
+            businessPhoneNumber: whatsappConfigs.businessPhoneNumber,
+            status: whatsappConfigs.status,
+          })
+          .from(whatsappConfigs)
+          .orderBy(desc(whatsappConfigs.updatedAt));
+
+        const matched = allConfigs.find(
+          c => c.businessPhoneNumber?.replace(/\D/g, '') === toDigits,
+        );
+        const fallback = allConfigs[0];
+
+        const targetCompanyId: string | undefined = matched?.companyId ?? fallback?.companyId;
+        const targetChatbotId: string | undefined = matched?.chatbotId ?? fallback?.chatbotId ?? undefined;
+
+        if (!targetCompanyId) {
+          console.warn('[Twilio] no WhatsApp config found for', toDigits);
+          return {};
+        }
+
         const conversationId = !targetChatbotId
           ? undefined
           : await this.recordInbound(targetCompanyId, targetChatbotId, fromPhone, profileName, body).catch(e => {
@@ -72,7 +76,7 @@ export class TwilioWhatsAppController {
           ? await loadConversationHistory(conversationId, body, 12, targetCompanyId).catch(() => [])
           : [];
 
-        if (!targetChatbotId) return { conversationId };
+        if (!targetChatbotId) return { companyId: targetCompanyId, conversationId };
         try {
           const ragResult = await retrievalService.query(
             targetCompanyId,
@@ -83,24 +87,26 @@ export class TwilioWhatsAppController {
               agentInstructions: `This is a WhatsApp conversation — keep replies to 2-3 sentences maximum. No bullet points, no long lists. Answer only what was asked.${profileName ? ` The visitor's name is ${profileName}.` : ''} Only use facts from the knowledge base; if unavailable, offer to connect with a property consultant.`,
             },
           );
-          return { conversationId, answer: ragResult?.answer };
+          return { companyId: targetCompanyId, chatbotId: targetChatbotId, conversationId, answer: ragResult?.answer };
         } catch (ragErr) {
           console.warn('[Twilio] RAG query failed, using fallback reply', ragErr);
-          return { conversationId };
+          return { companyId: targetCompanyId, chatbotId: targetChatbotId, conversationId };
         }
       };
 
-      // Strict 10s total deadline across DB + history + RAG so Twilio's 15s HTTP timeout is never exceeded
+      // Strict 4.5s total deadline across DB + history + RAG so Twilio never times out
       const result = await Promise.race([
         work(),
-        new Promise<null>(resolve => setTimeout(() => resolve(null), 10_000)),
+        new Promise<null>(resolve => setTimeout(() => resolve(null), 4_500)),
       ]);
 
-      if (result?.answer) replyText = result.answer;
+      const replyText = result?.answer || defaultReply;
       const conversationId = result?.conversationId;
+      const targetCompanyId = result?.companyId;
+      const targetChatbotId = result?.chatbotId;
 
-      if (conversationId) {
-        await db
+      if (conversationId && targetCompanyId) {
+        void db
           .insert(messages)
           .values({
             companyId: targetCompanyId,
@@ -110,7 +116,7 @@ export class TwilioWhatsAppController {
             metadata: { channel: 'whatsapp', provider: 'twilio' },
           })
           .catch(e => console.warn('[Twilio] could not store the reply', e?.message));
-        await chatMessagesService
+        void chatMessagesService
           .storeMessage({
             conversationId,
             senderId: targetChatbotId ?? null,
@@ -123,7 +129,7 @@ export class TwilioWhatsAppController {
       }
 
       const twiml = `<?xml version="1.0" encoding="UTF-8"?><Response><Message>${escapeXml(replyText)}</Message></Response>`;
-      res.type('text/xml').status(200).send(twiml);
+      res.set('Content-Type', 'application/xml').status(200).send(twiml);
     } catch (err) {
       next(err);
     }
