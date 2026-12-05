@@ -13,6 +13,7 @@ import {
   users,
   agentActions,
   domainEvents,
+  companyAiSettings,
 } from '../../db/schema/index.js';
 import type {
   WhatsappConfigResponse,
@@ -825,7 +826,15 @@ export class WhatsAppService {
       }
 
       // 9. Guarded Action Layer Check (T2 Sensitive Action for Price / Payment Promises)
+      let t2Allowed = false;
       if (this.isPricePromise(aiAnswer)) {
+        const aiSettings = await db.query.companyAiSettings.findFirst({
+          where: eq(companyAiSettings.companyId, companyId),
+        });
+        const tiers = (aiSettings?.allowedTiers as string[] | undefined) ?? ['T0', 'T1'];
+        t2Allowed = tiers.includes('T2');
+      }
+      if (this.isPricePromise(aiAnswer) && !t2Allowed) {
         whatsappLogger.info('AI reply contains price/payment promises. Placing in T2 approval queue.');
 
         // Insert into agent_actions for human approval
