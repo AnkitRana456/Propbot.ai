@@ -468,8 +468,8 @@ export class WhatsAppService {
   private formatAdapterConfig(config?: typeof whatsappConfigs.$inferSelect | null) {
     if (!config) return undefined;
     return {
-      phoneNumberId: config.phoneNumberId || undefined,
-      accessToken: openSecret(config.accessToken),
+      phoneNumberId: config.phoneNumberId || process.env.META_WHATSAPP_PHONE_NUMBER_ID || undefined,
+      accessToken: openSecret(config.accessToken) || process.env.META_WHATSAPP_TOKEN || undefined,
       templateName: config.templateName || undefined,
     };
   }
@@ -885,6 +885,7 @@ export class WhatsAppService {
         metadata: {
           wamid: sendResult.messageId,
           deliveryStatus: sendResult.status,
+          ...(sendResult.error ? { deliveryError: sendResult.error } : {}),
         },
       });
     }
