@@ -52,7 +52,7 @@ export function WhatsAppConversationList({
       </div>
 
       {/* Tabs */}
-      <div className="flex px-2 pt-2 border-b border-border overflow-x-auto no-scrollbar gap-1">
+      <div className="flex flex-wrap px-2 py-2 border-b border-border gap-1">
         {tabs.map(t => (
           <button
             key={t.id}

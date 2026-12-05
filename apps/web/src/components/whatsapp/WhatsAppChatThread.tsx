@@ -184,7 +184,7 @@ export function WhatsAppChatThread({ conversation, isLoading }: WhatsAppChatThre
           </button>
         </div>
       ) : (
-        <div className="bg-emerald-50/60 border-b border-emerald-100 dark:border-emerald-500/30 px-4 py-1.5 flex items-center space-x-2 text-[11px] text-emerald-800 dark:text-emerald-300">
+        <div className="bg-emerald-50/80 dark:bg-emerald-950/40 border-b border-emerald-200 dark:border-emerald-500/30 px-4 py-1.5 flex items-center space-x-2 text-[11px] text-emerald-800 dark:text-emerald-300">
           <Clock className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-300" />
           <span>
             24-Hour Window Active ({conversation.serviceWindowRemainingHours}h remaining) — Freeform messages permitted.
@@ -237,8 +237,8 @@ export function WhatsAppChatThread({ conversation, isLoading }: WhatsAppChatThre
                       : isVisitor
                       ? 'bg-surface border border-border text-text rounded-bl-sm'
                       : isBot
-                      ? 'bg-blue-600 text-white rounded-br-sm'
-                      : 'bg-indigo-600 text-white rounded-br-sm'
+                      ? 'bg-emerald-600 dark:bg-emerald-900/70 dark:border dark:border-emerald-500/35 text-white dark:text-emerald-50 rounded-br-sm'
+                      : 'bg-indigo-600 dark:bg-indigo-900/70 dark:border dark:border-indigo-500/35 text-white dark:text-indigo-50 rounded-br-sm'
                   }`}
                 >
                   {isGuarded && (
@@ -277,7 +277,7 @@ export function WhatsAppChatThread({ conversation, isLoading }: WhatsAppChatThre
                   )}
 
                   {translations[msg.id] ? (
-                    <div className="mt-1.5 p-2 bg-blue-50/80 border border-blue-100 dark:border-blue-500/30 rounded-lg text-blue-900 dark:text-blue-300 text-xs">
+                    <div className="mt-1.5 p-2 bg-blue-50/80 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-500/30 rounded-lg text-blue-900 dark:text-blue-200 text-xs">
                       <div className="text-[10px] font-semibold text-blue-600 dark:text-blue-300 mb-0.5">
                         Translated from {translations[msg.id]?.language}:
                       </div>
