@@ -84,7 +84,7 @@ export function WhatsAppConversationList({
               <div
                 key={conv.id}
                 onClick={() => onSelect(conv.id)}
-                className={`p-3.5 cursor-pointer transition text-left border-l-4 ${
+                className={`px-3.5 py-3 cursor-pointer transition text-left border-l-4 ${
                   isSelected
                     ? 'bg-accent-soft border-accent'
                     : isNeedsHuman
@@ -94,10 +94,10 @@ export function WhatsAppConversationList({
               >
                 <div className="flex items-start justify-between">
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold text-text truncate">
+                    <p className="text-[13px] font-semibold text-text truncate">
                       {conv.visitorName || 'WhatsApp Visitor'}
                     </p>
-                    <p className="text-[11px] text-text-muted font-mono">{conv.visitorPhone}</p>
+                    <p className="text-[11px] text-text-muted font-mono mt-0.5">{conv.visitorPhone}</p>
                   </div>
                   {isHot && (
                     <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 ml-2">
@@ -106,10 +106,6 @@ export function WhatsAppConversationList({
                     </span>
                   )}
                 </div>
-
-                <p className="mt-1 text-xs text-text-muted line-clamp-1">
-                  {conv.lastMessageSnippet || 'No messages yet'}
-                </p>
 
                 <div className="mt-2 flex items-center justify-between text-[10px] text-text-faint">
                   <div className="flex items-center space-x-1.5">

@@ -20,8 +20,8 @@ export function WhatsAppInboxTab() {
 
   const conversations = convData?.items || [];
 
-  // Default to first conversation if none selected
-  const activeId = selectedId || (conversations.length > 0 ? conversations[0]?.id ?? null : null);
+  // Only open a conversation when the user explicitly clicks it
+  const activeId = selectedId;
 
   const { data: activeDetail, isLoading: isLoadingDetail } = useWhatsappConversationDetail(activeId);
 

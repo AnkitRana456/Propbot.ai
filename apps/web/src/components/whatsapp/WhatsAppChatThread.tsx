@@ -259,19 +259,19 @@ export function WhatsAppChatThread({ conversation, isLoading }: WhatsAppChatThre
 
                   {/* Inline Translation on Visitor Message */}
                   {isVisitor && (
-                    <div className="mt-1.5 pt-1 border-t border-border flex items-center justify-between text-[10px]">
+                    <div className="mt-1 flex items-center text-[10px]">
                       <button
                         type="button"
                         onClick={() => handleTranslate(msg.id, msg.content)}
                         disabled={translatingIds[msg.id]}
-                        className="inline-flex items-center text-text-muted hover:text-blue-600 transition font-medium"
+                        className="inline-flex items-center text-text-faint hover:text-emerald-400 transition font-medium cursor-pointer"
                       >
-                        <Languages className="h-2.5 w-2.5 mr-1 text-text-faint" />
+                        <Languages className="h-2.5 w-2.5 mr-1" />
                         {translatingIds[msg.id]
                           ? 'Translating...'
                           : translations[msg.id]
                           ? 'Show Original'
-                          : 'Translate to English'}
+                          : 'Translate'}
                       </button>
                     </div>
                   )}
