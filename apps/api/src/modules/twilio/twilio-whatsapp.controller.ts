@@ -58,23 +58,23 @@ export class TwilioWhatsAppController {
         return;
       }
 
-      const conversationId = !targetChatbotId
-        ? undefined
-        : await this.recordInbound(targetCompanyId, targetChatbotId, fromPhone, profileName, body).catch(e => {
-            console.warn('[Twilio] could not store the conversation', e?.message);
-            return undefined;
-          });
-      const history = conversationId
-        ? await loadConversationHistory(conversationId, body, 12, targetCompanyId).catch(() => [])
-        : [];
-
       let replyText =
         'Namaste! Thank you for reaching out. We have 2BHK & 3BHK residences starting from ₹45 Lakh. Would you like pricing details or to schedule a site visit?';
 
-      if (targetChatbotId) {
+      const work = async (): Promise<{ conversationId?: string; answer?: string }> => {
+        const conversationId = !targetChatbotId
+          ? undefined
+          : await this.recordInbound(targetCompanyId, targetChatbotId, fromPhone, profileName, body).catch(e => {
+              console.warn('[Twilio] could not store the conversation', e?.message);
+              return undefined;
+            });
+        const history = conversationId
+          ? await loadConversationHistory(conversationId, body, 12, targetCompanyId).catch(() => [])
+          : [];
+
+        if (!targetChatbotId) return { conversationId };
         try {
-          // Strict 6.5s deadline so total webhook latency stays well under Twilio's 15s HTTP timeout
-          const ragPromise = retrievalService.query(
+          const ragResult = await retrievalService.query(
             targetCompanyId,
             targetChatbotId,
             { query: body, topK: 4, similarityThreshold: 0.65, streaming: false },
@@ -83,13 +83,21 @@ export class TwilioWhatsAppController {
               agentInstructions: `This is a WhatsApp conversation — keep replies to 2-3 sentences maximum. No bullet points, no long lists. Answer only what was asked.${profileName ? ` The visitor's name is ${profileName}.` : ''} Only use facts from the knowledge base; if unavailable, offer to connect with a property consultant.`,
             },
           );
-          const timeoutPromise = new Promise<null>(resolve => setTimeout(() => resolve(null), 6_500));
-          const ragResult = await Promise.race([ragPromise, timeoutPromise]);
-          if (ragResult?.answer) replyText = ragResult.answer;
+          return { conversationId, answer: ragResult?.answer };
         } catch (ragErr) {
           console.warn('[Twilio] RAG query failed, using fallback reply', ragErr);
+          return { conversationId };
         }
-      }
+      };
+
+      // Strict 10s total deadline across DB + history + RAG so Twilio's 15s HTTP timeout is never exceeded
+      const result = await Promise.race([
+        work(),
+        new Promise<null>(resolve => setTimeout(() => resolve(null), 10_000)),
+      ]);
+
+      if (result?.answer) replyText = result.answer;
+      const conversationId = result?.conversationId;
 
       if (conversationId) {
         await db
