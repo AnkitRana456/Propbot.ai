@@ -17,6 +17,14 @@ const tooltipStyle: React.CSSProperties = {
   fontSize: 12,
 };
 
+const tooltipItemStyle: React.CSSProperties = {
+  color: 'var(--text)',
+};
+
+const tooltipLabelStyle: React.CSSProperties = {
+  color: 'var(--text-muted)',
+};
+
 export const Sparkline: React.FC<{ data: number[]; label: string }> = ({ data, label }) => (
   <div role="img" aria-label={label} className="h-8 w-24">
     <ResponsiveContainer width="100%" height="100%">
@@ -40,7 +48,13 @@ export const LeadsLineChart: React.FC<{ data: Array<{ label: string; count: numb
         <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
         <XAxis dataKey="label" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={32} />
         <YAxis allowDecimals={false} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} tickLine={false} axisLine={false} />
-        <Tooltip contentStyle={tooltipStyle} cursor={{ stroke: 'var(--border)' }} formatter={(v: number) => [v, 'Leads']} />
+        <Tooltip
+          contentStyle={tooltipStyle}
+          itemStyle={tooltipItemStyle}
+          labelStyle={tooltipLabelStyle}
+          cursor={{ stroke: 'var(--border)' }}
+          formatter={(v: number) => [v, 'Leads']}
+        />
         <Area type="monotone" dataKey="count" stroke="var(--accent)" strokeWidth={2} fill="url(#leadsFill)" />
       </AreaChart>
     </ResponsiveContainer>
@@ -57,7 +71,11 @@ export const SourceDonut: React.FC<{ data: Array<{ name: string; value: number }
             <Pie data={data} dataKey="value" nameKey="name" innerRadius={52} outerRadius={80} paddingAngle={2} stroke="var(--surface)" strokeWidth={2}>
               {data.map(d => <Cell key={d.name} fill={SOURCE_COLOURS[d.name] ?? 'var(--text-muted)'} />)}
             </Pie>
-            <Tooltip contentStyle={tooltipStyle} />
+            <Tooltip
+              contentStyle={tooltipStyle}
+              itemStyle={tooltipItemStyle}
+              labelStyle={tooltipLabelStyle}
+            />
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">

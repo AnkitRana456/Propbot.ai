@@ -26,7 +26,7 @@ export function WhatsAppInboxTab() {
   const { data: activeDetail, isLoading: isLoadingDetail } = useWhatsappConversationDetail(activeId);
 
   return (
-    <div className="bg-surface border border-border rounded-xl overflow-hidden shadow-sm flex flex-col md:flex-row">
+    <div className="bg-surface border border-border/80 rounded-2xl overflow-hidden shadow-sm flex flex-col lg:flex-row h-auto lg:h-[calc(100vh-13.5rem)] lg:min-h-[650px] lg:max-h-[840px]">
       {/* Left Pane: Conversation List */}
       <WhatsAppConversationList
         conversations={conversations}
