@@ -28,6 +28,7 @@ import type {
 import { normalizePhoneNumber, validatePhone } from '@propbot/shared';
 import { buyerDnaService } from './buyer-dna.service.js';
 import { intentScorerService, type ScoringSignalsInput } from './intent-scorer.service.js';
+import { googleSheetsAdapter } from '../integrations/google-sheets.adapter.js';
 import { enrichTracking } from './tracking-enrichment.js';
 import { handoffBriefService } from './handoff-brief.service.js';
 
@@ -131,7 +132,7 @@ export class LeadsService {
     const firstName = nameParts[0] || 'Prospective';
     const lastName = nameParts.slice(1).join(' ') || null;
 
-    return await db.transaction(async tx => {
+    const result = await db.transaction(async tx => {
       // 1. Resolve the contact: phone match wins, otherwise email match.
       const phoneContact = await tx.query.contacts.findFirst({
         where: and(
@@ -365,6 +366,32 @@ export class LeadsService {
 
       return { leadId: newLead.id, isDuplicate: false };
     });
+
+    if (
+      !result.isDuplicate &&
+      process.env.GOOGLE_SHEETS_SPREADSHEET_ID &&
+      process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL &&
+      process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY
+    ) {
+      void googleSheetsAdapter
+        .syncLead(
+          companyId,
+          {
+            leadId: result.leadId,
+            name: input.name || 'Prospect',
+            phone: input.phone || '',
+            email: input.email ?? undefined,
+            intentScore: 20,
+            stage: 'new',
+            source: input.source || 'website',
+            createdAt: new Date().toISOString(),
+          },
+          {},
+        )
+        .catch(() => {});
+    }
+
+    return result;
   }
 
   /**
