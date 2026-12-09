@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, ArrowRight, Building2, CalendarCheck, CheckCircle2, Compass, Eye, EyeOff, Flame, Lock, Mail, MailCheck, ShieldCheck, User, Zap } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, Building2, CheckCircle2, Compass, Eye, EyeOff, Lock, Mail, MailCheck, ShieldCheck, User, Zap } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext.js';
 import { ThemeToggle } from '../components/ui/ThemeToggle.js';
+import { PhoneFeatures } from '../components/marketing/PhoneFeatures.js';
 import { Input } from '../components/ui/Input.js';
-import { BrowserFrame, FloatingCard, ThemedImage, Tilt } from '../components/marketing/Frames.js';
 import { useDocumentMeta } from '../lib/use-document-meta.js';
 
 type Mode = 'login' | 'register' | 'forgot' | 'reset';
@@ -142,24 +142,14 @@ export const AuthPage: React.FC = () => {
           PropBot Pro
         </Link>
 
-        <div className="relative z-10 my-8">
-          <h2 className="max-w-lg text-4xl font-extrabold leading-[1.1] tracking-tight xl:text-5xl">
+        <div className="relative z-10 my-4">
+          <h2 className="max-w-lg text-3xl font-extrabold leading-[1.1] tracking-tight xl:text-4xl">
             Close more buyers, <span className="text-gradient">while you sleep</span>
           </h2>
-          <p className="mt-4 max-w-md text-base leading-relaxed text-text-muted">Your AI assistant answers every enquiry in seconds, qualifies the buyer and books the site visit.</p>
+          <p className="mt-2.5 max-w-md text-sm leading-relaxed text-text-muted">Your AI assistant answers every enquiry in seconds, qualifies the buyer and books the site visit.</p>
 
-          <div className="relative mt-10 max-w-xl">
-            <Tilt max={5}>
-              <BrowserFrame url="app.propbot.pro/overview"><ThemedImage name="dashboard" alt="PropBot dashboard preview" width={1200} height={750} priority /></BrowserFrame>
-            </Tilt>
-            <FloatingCard className="absolute -right-4 -top-5 flex items-center gap-2.5 xl:-right-10">
-              <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-soft text-accent"><Flame className="h-4 w-4" /></span>
-              <span><span className="block font-semibold text-text">New hot lead</span><span className="block text-text-muted">Priya S. · ₹1.2 Cr</span></span>
-            </FloatingCard>
-            <FloatingCard slow className="absolute -bottom-5 -left-4 flex items-center gap-2.5 xl:-left-8">
-              <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-soft text-accent"><CalendarCheck className="h-4 w-4" /></span>
-              <span><span className="block font-semibold text-text">Visit booked</span><span className="block text-text-muted">Saturday, 11:00 am</span></span>
-            </FloatingCard>
+          <div className="relative mt-5 overflow-hidden rounded-2xl border border-border/60 [&>section]:!py-5 [&>section>div]:!px-4 [&_h2]:!text-xl [&_h2]:!mb-3">
+            <PhoneFeatures />
           </div>
         </div>
 

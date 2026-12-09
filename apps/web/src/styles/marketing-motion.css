@@ -12,7 +12,7 @@ html.lenis, html.lenis body { height: auto; }
 /* 24px targets (WCAG 2.5.8); the visible floor is the padded content box */
 .ptower button { position: relative; display: block; width: 24px; height: 24px; padding: 5px 3px; background-clip: content-box; border-radius: 2px; background-color: color-mix(in srgb, var(--text) 10%, transparent); transition: background-color 0.5s var(--mk-ease), box-shadow 0.5s var(--mk-ease), transform 0.2s; }
 .ptower button[data-lit="true"] { background-color: var(--accent); }
-.ptower button[data-lit="true"][data-last="true"] { background-color: var(--brass); }
+.ptower button[data-lit="true"][data-last="true"] { background-color: #6ee7b7; box-shadow: 0 0 10px rgba(110, 231, 183, 0.65); }
 .ptower button[aria-current] { transform: scaleX(1.25); }
 .ptower button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ptower button span { position: absolute; right: 30px; top: 50%; transform: translate(6px, -50%); white-space: nowrap; padding: 3px 8px; border-radius: 4px; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; }

@@ -367,12 +367,13 @@ export class LeadsService {
       return { leadId: newLead.id, isDuplicate: false };
     });
 
-    if (
-      !result.isDuplicate &&
+    const hasSheetsEnv = Boolean(
       process.env.GOOGLE_SHEETS_SPREADSHEET_ID &&
-      process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL &&
-      process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY
-    ) {
+        process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL &&
+        process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY,
+    );
+
+    if (!result.isDuplicate && hasSheetsEnv) {
       void googleSheetsAdapter
         .syncLead(
           companyId,
@@ -388,7 +389,18 @@ export class LeadsService {
           },
           {},
         )
-        .catch(() => {});
+        .then(res => {
+          console.info('[GoogleSheetsSync]', { leadId: result.leadId, ...res });
+        })
+        .catch(err => {
+          console.error('[GoogleSheetsSync] error:', err instanceof Error ? err.message : err);
+        });
+    } else {
+      console.info('[GoogleSheetsSync] skipped', {
+        leadId: result.leadId,
+        isDuplicate: result.isDuplicate,
+        hasSheetsEnv,
+      });
     }
 
     return result;
