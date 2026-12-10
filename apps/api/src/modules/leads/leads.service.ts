@@ -390,17 +390,20 @@ export class LeadsService {
           {},
         )
         .then(res => {
-          console.info('[GoogleSheetsSync]', { leadId: result.leadId, ...res });
+          console.info('[GoogleSheetsSync] ' + JSON.stringify({ leadId: result.leadId, ...res }));
         })
         .catch(err => {
-          console.error('[GoogleSheetsSync] error:', err instanceof Error ? err.message : err);
+          console.error('[GoogleSheetsSync] error: ' + (err instanceof Error ? err.message : String(err)));
         });
     } else {
-      console.info('[GoogleSheetsSync] skipped', {
-        leadId: result.leadId,
-        isDuplicate: result.isDuplicate,
-        hasSheetsEnv,
-      });
+      console.info(
+        '[GoogleSheetsSync] skipped ' +
+          JSON.stringify({
+            leadId: result.leadId,
+            isDuplicate: result.isDuplicate,
+            hasSheetsEnv,
+          }),
+      );
     }
 
     return result;

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { X, Phone, Mail, Clock, GitMerge, CheckCircle2, MessageSquare, ChevronDown, User, FileText, Clock3, Dna, History, Sparkles, MapPin, Monitor, Globe } from 'lucide-react';
+import { X, Phone, Mail, Clock, GitMerge, CheckCircle2, MessageSquare, ChevronDown, User, FileText, Clock3, Dna, History, Sparkles, MapPin, Monitor, Globe, FileSpreadsheet, Loader2 } from 'lucide-react';
 import type { LeadItemResponse, LeadStatus } from '@propbot/shared';
+import { apiRequest } from '../../services/api-client.js';
 import { BuyerDnaCard } from './BuyerDnaCard.js';
 import { IntentScoreGauge } from './IntentScoreGauge.js';
 import { NextBestActionBanner } from './NextBestActionBanner.js';
@@ -44,6 +45,11 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({ lead, isOpen
   const [isStatusDropdownOpen, setIsStatusDropdownOpen] = useState(false);
   const [isLostModalOpen, setIsLostModalOpen] = useState(false);
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const [customSheetId, setCustomSheetId] = useState(() => localStorage.getItem('propbot_custom_sheet_id') || '');
+  const [customSheetRange, setCustomSheetRange] = useState(() => localStorage.getItem('propbot_custom_sheet_range') || 'Sheet1!A:J');
+  const [syncingSheet, setSyncingSheet] = useState(false);
+  const [sheetStatus, setSheetStatus] = useState<{ ok: boolean; msg: string } | null>(null);
 
   // Must be called unconditionally (Rules of Hooks) — enabled only when drawer is open
   const { data: timelineData } = useLeadTimeline(lead?.id ?? null);
@@ -60,6 +66,27 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({ lead, isOpen
       leadId: lead.id,
       status: newStatus,
     });
+  };
+
+  const handlePushToSheet = async () => {
+    setSyncingSheet(true);
+    setSheetStatus(null);
+    localStorage.setItem('propbot_custom_sheet_id', customSheetId.trim());
+    localStorage.setItem('propbot_custom_sheet_range', customSheetRange.trim() || 'Sheet1!A:J');
+    try {
+      const res = await apiRequest<{ success: boolean; message: string }>(`/api/leads/${lead.id}/sync-sheets`, {
+        method: 'POST',
+        body: JSON.stringify({
+          spreadsheetId: customSheetId.trim() || undefined,
+          sheetRange: customSheetRange.trim() || undefined,
+        }),
+      });
+      setSheetStatus({ ok: res.success, msg: res.message || (res.success ? 'Added to Google Sheet!' : 'Sync failed') });
+    } catch (err) {
+      setSheetStatus({ ok: false, msg: err instanceof Error ? err.message : 'Failed to push to Google Sheet' });
+    } finally {
+      setSyncingSheet(false);
+    }
   };
 
   const handleConfirmLost = (reason: string) => {
@@ -174,6 +201,17 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({ lead, isOpen
                     <User className="h-3 w-3 text-[var(--brass)]" />
                     <span>{lead.assignedAgentName || 'Assign Advisor'}</span>
                   </button>
+
+                  <button
+                    onClick={() => {
+                      setIsSheetOpen(v => !v);
+                      setSheetStatus(null);
+                    }}
+                    className="btn-ink-outline px-2.5 py-1 text-xs font-mono inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
+                  >
+                    <FileSpreadsheet className="h-3 w-3" />
+                    <span>Push to Sheet</span>
+                  </button>
                 </div>
 
                 <div className="flex items-center gap-2 text-xs font-mono text-[var(--text-muted)]">
@@ -181,6 +219,54 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({ lead, isOpen
                   <span>Captured {new Date(lead.createdAt).toLocaleDateString()}</span>
                 </div>
               </div>
+
+              {isSheetOpen && (
+                <div className="mt-3 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-[var(--text)] flex items-center gap-1.5">
+                      <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-500" />
+                      Push Lead to Google Sheet
+                    </span>
+                    <span className="text-[10px] text-[var(--text-muted)]">Leave blank for default company sheet</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      placeholder="Custom Google Sheet URL or ID (optional)"
+                      value={customSheetId}
+                      onChange={e => setCustomSheetId(e.target.value)}
+                      className="sm:col-span-2 px-2.5 py-1.5 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Tab (e.g. Sheet1!A:J)"
+                      value={customSheetRange}
+                      onChange={e => setCustomSheetRange(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    {sheetStatus ? (
+                      <span className={`text-[11px] font-medium ${sheetStatus.ok ? 'text-emerald-500' : 'text-rose-500'}`}>
+                        {sheetStatus.msg}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-[var(--text-muted)]">
+                        Share custom sheet with: propbot-sheets@propbot-513119.iam.gserviceaccount.com
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handlePushToSheet}
+                      disabled={syncingSheet}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs inline-flex items-center gap-1.5 disabled:opacity-50 shrink-0"
+                    >
+                      {syncingSheet && <Loader2 className="h-3 w-3 animate-spin" />}
+                      {syncingSheet ? 'Pushing...' : 'Send Now'}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Navigation Tabs */}
               <div className="mt-4 flex flex-wrap gap-1 border-t border-[var(--border)] pt-2.5">
