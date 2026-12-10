@@ -127,28 +127,67 @@ export class GoogleSheetsAdapter implements IntegrationAdapter {
           ? await getOAuthAccessToken(refreshToken)
           : await getServiceAccountAccessToken(serviceEmail, privateKey);
 
-        const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(sheetRange)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`;
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ values: [row] }),
+        const sheetName = sheetRange.split('!')[0] || 'Sheet1';
+        const baseUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values`;
+        const readRes = await fetch(`${baseUrl}/${encodeURIComponent(`${sheetName}!A:B`)}`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
         });
+
+        let existingRowIndex = -1;
+        let hasHeaders = false;
+        if (readRes.ok) {
+          const readData = (await readRes.json()) as { values?: string[][] };
+          const rows = readData.values || [];
+          hasHeaders = rows.length > 0;
+          const idx = rows.findIndex(r => r[1] === lead.leadId);
+          if (idx !== -1) {
+            existingRowIndex = idx + 1; // 1-based sheet row
+          }
+        }
+
+        if (!hasHeaders) {
+          const headers = ['Timestamp', 'Lead ID', 'Name', 'Phone', 'Email', 'Project', 'Budget', 'Intent Score', 'Stage', 'Source'];
+          await fetch(`${baseUrl}/${encodeURIComponent(`${sheetName}!A1:J1`)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ values: [headers] }),
+          });
+        }
+
+        const res = existingRowIndex > 0
+          ? await fetch(`${baseUrl}/${encodeURIComponent(`${sheetName}!A${existingRowIndex}:J${existingRowIndex}`)}?valueInputOption=USER_ENTERED`, {
+              method: 'PUT',
+              headers: {
+                Authorization: `Bearer ${accessToken}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ values: [row] }),
+            })
+          : await fetch(`${baseUrl}/${encodeURIComponent(sheetRange)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${accessToken}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ values: [row] }),
+            });
 
         if (!res.ok) {
           const errText = await res.text();
-          logger.error({ companyId, spreadsheetId, status: res.status, errText }, 'Google Sheets API append failed');
+          logger.error({ companyId, spreadsheetId, status: res.status, errText }, 'Google Sheets API sync failed');
           return { success: false, message: `Google Sheets API error (${res.status}): ${errText}` };
         }
 
-        const data = (await res.json()) as { updates?: { updatedRange?: string } };
-        logger.info({ companyId, spreadsheetId, leadId: lead.leadId, updatedRange: data.updates?.updatedRange }, 'Appended lead row to live Google Sheet');
+        const data = (await res.json()) as { updates?: { updatedRange?: string }; updatedRange?: string };
+        const updatedRange = data.updates?.updatedRange || data.updatedRange || `row_${Date.now()}`;
+        logger.info({ companyId, spreadsheetId, leadId: lead.leadId, updatedRange, mode: existingRowIndex > 0 ? 'update' : 'append' }, 'Synced lead row to live Google Sheet');
         return {
           success: true,
-          externalId: data.updates?.updatedRange || `row_${Date.now()}`,
-          message: 'Lead appended to Google Sheets successfully',
+          externalId: updatedRange,
+          message: existingRowIndex > 0 ? 'Lead row updated in Google Sheets' : 'Lead appended to Google Sheets successfully',
         };
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Google Sheets sync failed';

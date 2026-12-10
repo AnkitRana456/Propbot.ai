@@ -59,6 +59,57 @@ leadsRouter.post('/import-csv', requirePermission('edit_leads'), (req, res, next
   leadsController.importCsv(req, res, next);
 });
 
+// Bulk sync filtered/selected leads to Google Sheets
+leadsRouter.post('/sync-sheets-bulk', requirePermission('view_leads'), async (req, res, next) => {
+  try {
+    const companyId = req.user!.companyId;
+    const { leadIds, spreadsheetId: rawSheet, sheetRange } = (req.body || {}) as {
+      leadIds?: string[];
+      spreadsheetId?: string;
+      sheetRange?: string;
+    };
+
+    let spreadsheetId = rawSheet?.trim() || undefined;
+    if (spreadsheetId) {
+      const match = spreadsheetId.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (match?.[1]) spreadsheetId = match[1];
+    }
+
+    const listRes = await leadsService.listLeads(companyId, { limit: 100, page: 1 });
+    const targetLeads = leadIds?.length
+      ? listRes.items.filter(l => leadIds.includes(l.id))
+      : listRes.items;
+
+    let synced = 0;
+    let failed = 0;
+    for (const lead of targetLeads) {
+      const result = await googleSheetsAdapter.syncLead(
+        companyId,
+        {
+          leadId: lead.id,
+          name: lead.name || 'Prospect',
+          phone: lead.phone || '',
+          email: lead.email ?? undefined,
+          intentScore: lead.intentScore ?? 0,
+          stage: lead.status || 'new',
+          source: lead.source || 'website',
+          createdAt: lead.createdAt ? new Date(lead.createdAt).toISOString() : new Date().toISOString(),
+        },
+        {
+          ...(spreadsheetId ? { spreadsheetId } : {}),
+          ...(sheetRange?.trim() ? { sheetRange: sheetRange.trim() } : {}),
+        },
+      );
+      if (result.success) synced++;
+      else failed++;
+    }
+
+    res.json({ total: targetLeads.length, synced, failed });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Manually push a lead to Google Sheets (supports custom spreadsheetId/URL & sheetRange)
 leadsRouter.post('/:id/sync-sheets', requirePermission('view_leads'), async (req, res, next) => {
   try {
